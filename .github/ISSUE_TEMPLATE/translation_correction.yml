@@ -23,6 +23,7 @@ body:
         - Ukrainian (uk)
         - Czech (cs)
         - Brazilian Portuguese (pt-BR)
+        - Russian (ru)
     validations:
       required: true
 
