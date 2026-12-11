@@ -387,7 +387,7 @@ class StatusSurfaceInstrumentedTest {
         val brazilian = localizedRetry("pt-BR")
         assertNotEquals("this boundary must be measured against the packaged Portuguese translation", english, brazilian)
         try {
-            for ((signal, expected) in listOf("pt" to "en", "pt-PT" to "en", "pt-BR" to "pt-BR", "de-DE" to "de", "ru-RU" to "uk")) {
+            for ((signal, expected) in listOf("pt" to "en", "pt-PT" to "en", "pt-BR" to "pt-BR", "de-DE" to "de", "ru-RU" to "ru")) {
                 instrumentation.runOnMainSync {
                     @Suppress("DEPRECATION")
                     systemResources.updateConfiguration(

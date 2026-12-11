@@ -40,7 +40,6 @@
         "pl": "Jasność",
         "pt-BR": "Brilho",
         "ru": "Яркость",
-        "uk": "Яскравість",
         "zh-Hans": "亮度"
       }
     },
@@ -60,7 +59,6 @@
         "pl": "Połączono z Home Assistant",
         "pt-BR": "Conectado ao Home Assistant",
         "ru": "Подключено к Home Assistant",
-        "uk": "З'єднано з Home Assistant",
         "zh-Hans": "已连接到 Home Assistant"
       }
     },
@@ -80,7 +78,6 @@
         "pl": "Nie można połączyć się z Home Assistant.",
         "pt-BR": "Não foi possível conectar-se ao Home Assistant.",
         "ru": "Не удалось подключиться к Home Assistant.",
-        "uk": "Не вдалося підключитися до Home Assistant.",
         "zh-Hans": "无法连接到 Home Assistant 。"
       }
     },
@@ -100,7 +97,6 @@
         "pl": "Język urządzenia",
         "pt-BR": "Idioma do dispositivo",
         "ru": "Язык устройства",
-        "uk": "Мова пристрою",
         "zh-Hans": "设备语言"
       }
     },
@@ -120,7 +116,6 @@
         "pl": "Encja",
         "pt-BR": "Entidade",
         "ru": "Сущность",
-        "uk": "Сутність",
         "zh-Hans": "实体"
       }
     },
@@ -140,7 +135,6 @@
         "pl": "Język",
         "pt-BR": "Idioma",
         "ru": "Язык",
-        "uk": "Мова",
         "zh-Hans": "语言"
       }
     },
@@ -160,7 +154,6 @@
         "pl": "Sieć",
         "pt-BR": "Rede",
         "ru": "Сеть",
-        "uk": "Мережа",
         "zh-Hans": "网络"
       }
     },
@@ -180,7 +173,6 @@
         "pl": "Odśwież",
         "pt-BR": "Recarregar",
         "ru": "Обновить",
-        "uk": "Оновити",
         "zh-Hans": "重载"
       }
     },
@@ -200,7 +192,6 @@
         "pl": "Bezpieczeństwo",
         "pt-BR": "Segurança",
         "ru": "Безопасность",
-        "uk": "Безпека",
         "zh-Hans": "安全"
       }
     },
@@ -220,7 +211,6 @@
         "pl": "Ustawienia",
         "pt-BR": "Configurações",
         "ru": "Настройки",
-        "uk": "Налаштування",
         "zh-Hans": "设置"
       }
     }

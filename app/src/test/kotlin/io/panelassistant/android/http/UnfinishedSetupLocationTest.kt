@@ -8,15 +8,15 @@ class UnfinishedSetupLocationTest {
     private fun location(lang: String? = null, haLang: String? = null, allowPseudo: Boolean = false) =
         unfinishedSetupLocation(lang = lang, haLang = haLang, allowPseudo = allowPseudo)
 
-    @Test fun `a Russian Home Assistant user carries as the Ukrainian automatic signal`() {
-        assertEquals("/setup?ha_lang=uk", location(haLang = "ru"))
-        assertEquals("/setup?ha_lang=uk", location(haLang = "ru-RU"))
-        assertEquals("/setup?ha_lang=uk", location(haLang = "ru_UA"))
+    @Test fun `a Russian Home Assistant user carries as the Russian automatic signal`() {
+        assertEquals("/setup?ha_lang=ru", location(haLang = "ru"))
+        assertEquals("/setup?ha_lang=ru", location(haLang = "ru-RU"))
+        assertEquals("/setup?ha_lang=ru", location(haLang = "ru_UA"))
     }
 
     @Test fun `a supported Home Assistant language carries canonically`() {
-        assertEquals("/setup?ha_lang=uk", location(haLang = "uk"))
-        assertEquals("/setup?ha_lang=uk", location(haLang = "uk-UA"))
+        assertEquals("/setup", location(haLang = "uk"))
+        assertEquals("/setup", location(haLang = "uk-UA"))
         assertEquals("/setup?ha_lang=zh-Hans", location(haLang = "zh-CN"))
     }
 
@@ -30,13 +30,13 @@ class UnfinishedSetupLocationTest {
     }
 
     @Test fun `explicit lang stays explicit and ahead of the automatic Russian signal`() {
-        assertEquals("/setup?lang=en&ha_lang=uk", location(lang = "en", haLang = "ru"))
-        // The redirect never promotes an automatic signal to explicit, and never admits explicit Russian.
-        assertEquals("/setup?ha_lang=uk", location(lang = "ru", haLang = "ru"))
+        assertEquals("/setup?lang=en&ha_lang=ru", location(lang = "en", haLang = "ru"))
+        // An explicit Russian choice is a supported locale and reaches the query.
+        assertEquals("/setup?lang=ru&ha_lang=ru", location(lang = "ru", haLang = "ru"))
         assertEquals(
             "en",
             AppLocale.resolve(
-                explicit = "en", persisted = "auto", haUser = "uk",
+                explicit = "en", persisted = "auto", haUser = "ru",
                 acceptLanguage = null, deviceLanguageTag = null, allowPseudo = false,
             ),
         )

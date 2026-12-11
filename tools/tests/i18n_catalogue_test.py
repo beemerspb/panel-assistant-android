@@ -131,7 +131,6 @@ class CatalogueTest(unittest.TestCase):
                     "pl": "Ustawienia",
                     "pt-BR": "Configurações",
                     "ru": "Настройки",
-                    "uk": "Налаштування",
                     "zh-Hans": "设置",
                 },
             }],
@@ -218,28 +217,6 @@ class CatalogueTest(unittest.TestCase):
                     self.assertRaisesRegex(i18n.CatalogueError, message),
                 ):
                     i18n.validate_target(target_path, source)
-
-    def test_uk_registration_requires_the_reserved_cyrillic_policy(self):
-        # Ukrainian is now a registered release locale, so this exercises the reserved-policy
-        # requirement against the real locale set rather than a hypothetical future one: an
-        # incorrect or missing script policy for "uk" must still be rejected even though the
-        # locale itself is live.
-        self.assertIn("uk", i18n.LOCALES)
-        self.assertEqual(i18n.REQUIRED_TARGET_SCRIPT_POLICIES.get("uk"), "ukrainian-cyrillic")
-        source_record = {"text": "Settings", "placeholders": [], "frozen": []}
-        without_uk = {key: value for key, value in i18n.TARGET_SCRIPT_POLICIES.items() if key != "uk"}
-        for policies, message in (
-            (without_uk, "must exactly cover"),
-            ({**i18n.TARGET_SCRIPT_POLICIES, "uk": "latin"}, "violates locale requirement"),
-        ):
-            with (
-                self.subTest(policies=policies),
-                mock.patch.object(i18n, "TARGET_SCRIPT_POLICIES", policies),
-                self.assertRaisesRegex(i18n.CatalogueError, message),
-            ):
-                i18n.validate_target_language(
-                    "settings.example.label", "Налаштування", "uk", source_record
-                )
 
     def test_ukrainian_policy_accepts_ukrainian_and_exact_protected_technical_tokens(self):
         future_locales = {*i18n.LOCALES, "uk"}
@@ -1365,22 +1342,6 @@ class CatalogueTest(unittest.TestCase):
             with mock.patch.dict(i18n.TARGET_LITERAL_EXCEPTIONS, {pair: ()}):
                 with self.subTest(key=key, mutation="removed"), self.assertRaises(i18n.CatalogueError):
                     i18n.validate_target_language(key, target_text, "zh-Hans", source_record)
-
-    def test_ukrainian_home_assistant_core_name_is_key_scoped(self):
-        catalogue_dir = SCRIPT.parents[1] / "app/src/main/assets/i18n"
-        source = i18n.validate_source(catalogue_dir / "en.json")
-        target = json.loads((catalogue_dir / "uk.json").read_text(encoding="utf-8"))
-        key = "shell.runtime.ha_lifecycle.reason_core_update"
-        record = source["strings"][key]
-        text = target["strings"][key]["text"]
-        i18n.validate_target_language(key, text, "uk", record)
-        for candidate_key, candidate_text in (
-            (f"{key}.other", text),
-            (key, text.replace("Core", "Cores")),
-        ):
-            with self.subTest(key=candidate_key, text=candidate_text):
-                with self.assertRaises(i18n.CatalogueError):
-                    i18n.validate_target_language(candidate_key, candidate_text, "uk", record)
 
     def test_report_counts_current_translation_and_effective_fallback_per_locale(self):
         with tempfile.TemporaryDirectory() as directory:

@@ -56,7 +56,7 @@ class AssetSyntaxTest {
             data.selectedLanguage='"sv-SE"';
             if(schemaUrl('de')!=='api/v1/config/schema?lang=sv-SE&ha_lang=de'||!usesHaLanguage('sv-SE'))process.exit(8);
             if(usesHaLanguage('de-DE'))process.exit(9);
-            for(const locale of ['en','de','fr','it','es','zh-Hans','nl','pl','uk','cs','pt-BR']){
+            for(const locale of ['en','de','fr','it','es','zh-Hans','nl','pl','cs','pt-BR']){
               if(usesHaLanguage(locale)||usesHaLanguage(locale+'-Test'))process.exit(10);
             }
             if(!usesHaLanguage('zh-Hant')||!usesHaLanguage('zz-ZZ'))process.exit(11);

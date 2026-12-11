@@ -2,6 +2,11 @@
 
 The full notes for every release and pre-release, from 1.0.0 on, are on [panel-assistant.io](https://panel-assistant.io/go/release-notes). Each section here is a short summary with a link to them; earlier sections are the full notes as they were released.
 
+## Fork 1.0.8 - unreleased
+
+Independent fork build. Releases are served from this repository and signed with our own key.
+Russian is a full release locale. Ukrainian support has been removed from the app and tooling.
+
 ## v1.0.7 - 2026-12-03
 
 This update lets the panel send its own report to the developer, switches the Shelly Wall Display X2 relay, brings the Zigbee card back on Sonoff panels, keeps the accessibility service on when something else turns it off, keeps an NSPanel Pro Gen2's proximity setup through a profile change, and opens the dashboard on beta and release-candidate Home Assistant. Pairs with Panel Assistant 1.0.7, which offers each panel the update.

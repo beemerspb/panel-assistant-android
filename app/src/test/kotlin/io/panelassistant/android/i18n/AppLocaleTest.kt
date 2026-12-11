@@ -90,9 +90,10 @@ class AppLocaleTest {
         assertEquals("en", AppLocale.resolve(null, acceptLanguage = "ar", deviceLanguageTag = "ja-JP", allowPseudo = false))
     }
 
-    @Test fun `Russian automatic signals select Ukrainian now that Ukrainian is a release locale`() {
-        assertTrue(AppLocale.UKRAINIAN in AppLocale.RELEASE_LOCALES)
-        assertEquals("uk", AppLocale.automaticLocaleOverride("ru-RU", AppLocale.RELEASE_LOCALES))
+    @Test fun `Russian automatic signals select Russian`() {
+        assertTrue("ru" in AppLocale.RELEASE_LOCALES)
+        assertEquals("ru", AppLocale.automatic("ru-RU"))
+        assertEquals("ru", AppLocale.automatic("ru_UA"))
         assertEquals(
             "de",
             AppLocale.resolve(
@@ -101,47 +102,25 @@ class AppLocaleTest {
             ),
         )
         assertEquals(
-            "uk",
+            "ru",
             AppLocale.resolve(
                 explicit = null, persisted = "auto", haUser = "ru",
-                acceptLanguage = "ru-RU", deviceLanguageTag = "ru_UA", allowPseudo = false,
+                acceptLanguage = "ru-RU", deviceLanguageTag = "fr", allowPseudo = false,
             ),
         )
     }
 
-    @Test fun `Russian automatic signals select Ukrainian after Ukrainian is supported`() {
-        val supported = AppLocale.RELEASE_LOCALES + AppLocale.UKRAINIAN
-        assertEquals("uk", AppLocale.automaticLocaleOverride("ru-RU", supported))
-        assertNull(AppLocale.automaticLocaleOverride("be-RU", supported))
-        assertEquals("uk", resolveSupported(haUser = "ru", supported = supported))
-        assertEquals("uk", resolveSupported(acceptLanguage = "ru-RU", supported = supported))
-        assertEquals("uk", resolveSupported(deviceLanguageTag = "ru_UA", supported = supported))
-        assertEquals("uk", resolveSupported(acceptLanguage = "ru-Latn-RU", supported = supported))
-        assertEquals("de", resolveSupported(acceptLanguage = "de;q=1, ru;q=.8", supported = supported))
-        assertEquals("uk", resolveSupported(acceptLanguage = "de;q=.8, ru;q=1", supported = supported))
-    }
-
-    @Test fun `the Russian automatic alias is dormant whenever Ukrainian is not supported`() {
-        val withoutUkrainian = AppLocale.RELEASE_LOCALES - AppLocale.UKRAINIAN
-        assertNull(AppLocale.automaticLocaleOverride("ru", withoutUkrainian))
-        assertNull(AppLocale.canonicalAutomatic("ru-RU", withoutUkrainian))
-        assertEquals("fr", resolveSupported(haUser = "ru", deviceLanguageTag = "fr", supported = withoutUkrainian))
-        assertEquals("uk", AppLocale.automatic("ru-RU"))
-        assertNull("an explicit Russian choice never canonicalizes", AppLocale.canonical("ru"))
-    }
-
-    @Test fun `supported explicit choices outrank the Russian automatic alias`() {
-        val supported = AppLocale.RELEASE_LOCALES + AppLocale.UKRAINIAN
+    @Test fun `supported choices resolve Russian normally`() {
+        val supported = AppLocale.RELEASE_LOCALES
         assertEquals("fr", resolveSupported(explicit = "fr-CA", haUser = "ru", supported = supported))
         assertEquals("de", resolveSupported(persisted = "de-DE", haUser = "ru", supported = supported))
-        assertEquals("uk", resolveSupported(explicit = "uk-UA", haUser = "ru", supported = supported))
-        assertEquals("uk", resolveSupported(persisted = "uk", haUser = "ru", supported = supported))
-    }
-
-    @Test fun `unsupported explicit Russian tags are not treated as automatic signals`() {
-        val supported = AppLocale.RELEASE_LOCALES + AppLocale.UKRAINIAN
-        assertEquals("fr", resolveSupported(explicit = "ru-RU", acceptLanguage = "fr", supported = supported))
-        assertEquals("it", resolveSupported(persisted = "ru", acceptLanguage = "it", supported = supported))
+        assertEquals("ru", resolveSupported(explicit = "ru-RU", haUser = "de", supported = supported))
+        assertEquals("ru", resolveSupported(persisted = "ru", haUser = "de", supported = supported))
+        assertEquals("ru", resolveSupported(haUser = "ru", supported = supported))
+        assertEquals("ru", resolveSupported(acceptLanguage = "ru-RU", supported = supported))
+        assertEquals("ru", resolveSupported(deviceLanguageTag = "ru_UA", supported = supported))
+        assertEquals("de", resolveSupported(acceptLanguage = "de;q=1, ru;q=.8", supported = supported))
+        assertEquals("ru", resolveSupported(acceptLanguage = "de;q=.8, ru;q=1", supported = supported))
     }
 
     @Test fun `pseudolocale requires an explicit debug admission`() {

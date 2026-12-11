@@ -66,20 +66,20 @@ class StringsTest {
         assertEquals("Keep {name} on HTTP.", Strings(source, TargetCatalogue.parse(emptyTarget, source)).get("settings.example.help"))
     }
 
-    @Test fun `a future Ukrainian catalogue retains English fallback for a missing record`() {
+    @Test fun `a target catalogue retains English fallback for a missing record`() {
         val source = SourceCatalogue.parse(english)
-        val emptyUkrainian = target("{name} у HTTP.", "machine-cross-checked")
-            .replace("\"locale\":\"de\"", "\"locale\":\"uk\"")
+        val emptyTarget = target("{name} у HTTP.", "machine-cross-checked")
+            .replace("\"locale\":\"de\"", "\"locale\":\"ru\"")
             .replace(Regex("\"settings\\.example\\.help\"\\s*:\\s*\\{.*?\\n\\s*}", RegexOption.DOT_MATCHES_ALL), "")
             .replace("\"strings\":{\n        \n      }", "\"strings\":{}")
         val target = TargetCatalogue.parseForSupportedLocales(
-            emptyUkrainian,
+            emptyTarget,
             source,
-            supportedLocales = AppLocale.RELEASE_LOCALES + AppLocale.UKRAINIAN,
+            supportedLocales = AppLocale.RELEASE_LOCALES,
         )
 
         val strings = Strings(source, target)
-        assertEquals("uk", strings.requestedLocale)
+        assertEquals("ru", strings.requestedLocale)
         assertEquals(LocalizedText("Keep {name} on HTTP.", "en"), strings.resolve("settings.example.help"))
     }
 

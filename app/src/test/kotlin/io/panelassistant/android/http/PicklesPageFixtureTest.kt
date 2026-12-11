@@ -34,7 +34,7 @@ class PicklesPageFixtureTest {
             }
             testApplication {
                 application { fixture.mount(this) }
-                for (locale in listOf("en", "de", "fr", "it", "es", "zh-Hans", "nl", "pl", "uk")) {
+                for (locale in listOf("en", "de", "fr", "it", "es", "zh-Hans", "nl", "pl")) {
                     val response = client.get("$path?lang=$locale") {
                         header(HttpHeaders.Cookie, "wiz_escape=1")
                         header(HttpHeaders.Accept, "text/html")

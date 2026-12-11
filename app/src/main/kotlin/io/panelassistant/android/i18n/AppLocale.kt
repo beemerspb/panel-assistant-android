@@ -6,15 +6,14 @@ import java.util.Locale
 object AppLocale {
     const val ENGLISH = "en"
     const val PSEUDO = "en-XA"
-    internal const val UKRAINIAN = "uk"
 
     /** Release locales admitted for the Tier-A bootstrap. English is always the final fallback. */
-    val RELEASE_LOCALES: List<String> = listOf(ENGLISH, "de", "fr", "it", "es", "zh-Hans", "nl", "pl", "uk", "cs", "pt-BR", "ru")
+    val RELEASE_LOCALES: List<String> = listOf(ENGLISH, "de", "fr", "it", "es", "zh-Hans", "nl", "pl", "cs", "pt-BR", "ru")
 
     /** Early-access machine previews keep their disclosure for every admitted locale signal.
      * Ordinary drafts may render; consequential text still requires independent review.
      */
-    val EARLY_ACCESS_LOCALES: Set<String> = setOf("nl", "pl", "uk", "cs", "pt-BR", "ru")
+    val EARLY_ACCESS_LOCALES: Set<String> = setOf("nl", "pl", "cs", "pt-BR", "ru")
 
     /**
      * Resolve every admitted signal in the configured precedence order. Query/browser choice wins,
@@ -41,8 +40,7 @@ object AppLocale {
 
     /**
      * Resolve against an injected release set so a future locale can be verified before its catalogue
-     * is shipped. Russian automatic signals select Ukrainian only after Ukrainian is actually in that
-     * set. Explicit browser and panel choices continue to use ordinary supported-locale lookup.
+     * is shipped. Explicit browser and panel choices use ordinary supported-locale lookup.
      */
     internal fun resolveForSupportedLocales(
         explicit: String?,
@@ -99,20 +97,8 @@ object AppLocale {
      */
     fun automatic(raw: String?): String? = canonicalAutomatic(raw, RELEASE_LOCALES)
 
-    internal fun canonicalAutomatic(raw: String?, supportedLocales: Collection<String>): String? {
-        automaticLocaleOverride(raw, supportedLocales)?.let { return it }
-        return canonicalForSupportedLocales(raw, allowPseudo = false, supportedLocales)
-    }
-
-    /** A special automatic-only alias, dormant until its destination locale is a shipped locale. */
-    internal fun automaticLocaleOverride(raw: String?, supportedLocales: Collection<String>): String? {
-        val tag = raw?.trim()?.replace('_', '-')?.takeIf { it.isNotEmpty() } ?: return null
-        if (tag.length > 63 || !tag.matches(Regex("[A-Za-z0-9]{1,8}(?:-[A-Za-z0-9]{1,8})*"))) return null
-        val lower = tag.lowercase(Locale.ROOT)
-        return UKRAINIAN.takeIf {
-            it in supportedLocales && (lower == "ru" || lower.startsWith("ru-"))
-        }
-    }
+    internal fun canonicalAutomatic(raw: String?, supportedLocales: Collection<String>): String? =
+        canonicalForSupportedLocales(raw, allowPseudo = false, supportedLocales)
 
     internal fun parseAcceptLanguage(header: String?): List<String> = header.orEmpty()
         .takeIf { it.length <= 1_024 }
