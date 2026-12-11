@@ -14,7 +14,7 @@ object AppLocale {
     /** Early-access machine previews keep their disclosure for every admitted locale signal.
      * Ordinary drafts may render; consequential text still requires independent review.
      */
-    val EARLY_ACCESS_LOCALES: Set<String> = setOf("nl", "pl", "uk", "cs", "pt-BR")
+    val EARLY_ACCESS_LOCALES: Set<String> = setOf("nl", "pl", "uk", "cs", "pt-BR", "ru")
 
     /**
      * Resolve every admitted signal in the configured precedence order. Query/browser choice wins,

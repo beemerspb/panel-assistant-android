@@ -78,7 +78,7 @@ REQUIRED_FROZEN_LITERALS = ("Home Assistant", "dB")
 RENDERABLE_STATES = {"machine-cross-checked", "community-corrected"}
 # Mirrors Kotlin AppLocale.EARLY_ACCESS_LOCALES: for exactly these locales, Strings.resolve()
 # also renders a current machine-draft record instead of falling back to English.
-EARLY_ACCESS_LOCALES = {"nl", "pl", "uk", "cs", "pt-BR"}
+EARLY_ACCESS_LOCALES = {"nl", "pl", "uk", "cs", "pt-BR", "ru"}
 
 
 def held_for_review(locale: str, record: dict[str, Any], source_record: dict[str, Any]) -> bool:
@@ -613,7 +613,9 @@ def validate_target_language(key: str, text: str, locale: str, source_record: di
         unexpected = sorted({
             character
             for character in target_visible
-            if character.isalpha() and character not in RUSSIAN_ALPHABETIC_CHARACTERS
+            if character.isalpha()
+            and character not in RUSSIAN_ALPHABETIC_CHARACTERS
+            and not LATIN_RE.fullmatch(character)
         })
         if unexpected:
             codepoints = ", ".join(f"U+{ord(character):04X}" for character in unexpected)
