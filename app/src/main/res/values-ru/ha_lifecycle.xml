@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ha_reason_restart">Перезапуск Home Assistant</string>
+    <string name="ha_reason_host_reboot">Перезагрузка хоста</string>
+    <string name="ha_reason_core_update">Обновление Home Assistant Core</string>
+    <string name="ha_reason_unknown">Причина неизвестна</string>
+    <string name="ha_not_measured">Время восстановления ещё не измерено</string>
+    <string name="ha_taking_longer">Занимает больше времени, чем обычно</string>
+    <string name="panel_assistant" translatable="false">Panel Assistant</string>
+    <string name="ha_step_stopping">Остановка</string>
+    <string name="ha_step_starting">Запуск</string>
+    <string name="ha_step_reloading">Перезагрузка</string>
+    <string name="ha_step_offline">Не в сети</string>
+    <string name="ha_step_retrying">Повторная попытка</string>
+    <string name="ha_unreachable_retrying">Нет связи с Home Assistant</string>
+    <string name="ha_until_back">пока Home Assistant не вернется</string>
+    <string name="ha_past_usual">Дольше обычного</string>
+    <string name="ha_reloading_detail">Панель управления перезагружается</string>
+    <string name="ha_usually">%1$s · обычно %2$s</string>
+    <string name="ha_restarted_in">Перезапуск за %1$s</string>
+    <string name="ha_exact_seconds">%1$d с</string>
+    <string name="ha_exact_minutes_seconds">%1$d мин %2$d с</string>
+</resources>
