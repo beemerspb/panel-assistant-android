@@ -130,6 +130,7 @@ class CatalogueTest(unittest.TestCase):
                     "nl": "Instellingen",
                     "pl": "Ustawienia",
                     "pt-BR": "Configurações",
+                    "ru": "Настройки",
                     "uk": "Налаштування",
                     "zh-Hans": "设置",
                 },

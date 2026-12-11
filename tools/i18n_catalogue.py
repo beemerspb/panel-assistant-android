@@ -73,6 +73,9 @@ UKRAINIAN_ALPHABETIC_CHARACTERS = frozenset(
 RUSSIAN_ALPHABETIC_CHARACTERS = frozenset(
     "абвгдеёжзийклмнопрстуфхцчшщъыьэюя"
     "АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ"
+    # U+2139 INFORMATION SOURCE is categorized Ll in current Unicode and the source
+    # catalogue carries it verbatim; keep it through the script policy.
+    "\u2139"
 )
 REQUIRED_FROZEN_LITERALS = ("Home Assistant", "dB")
 RENDERABLE_STATES = {"machine-cross-checked", "community-corrected"}
