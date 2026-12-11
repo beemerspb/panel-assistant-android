@@ -9,7 +9,7 @@ object AppLocale {
     internal const val UKRAINIAN = "uk"
 
     /** Release locales admitted for the Tier-A bootstrap. English is always the final fallback. */
-    val RELEASE_LOCALES: List<String> = listOf(ENGLISH, "de", "fr", "it", "es", "zh-Hans", "nl", "pl", "uk", "cs", "pt-BR")
+    val RELEASE_LOCALES: List<String> = listOf(ENGLISH, "de", "fr", "it", "es", "zh-Hans", "nl", "pl", "uk", "cs", "pt-BR", "ru")
 
     /** Early-access machine previews keep their disclosure for every admitted locale signal.
      * Ordinary drafts may render; consequential text still requires independent review.
