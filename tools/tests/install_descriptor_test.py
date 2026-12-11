@@ -49,7 +49,7 @@ E: manifest (line=2)
 """
 SIGNER = (
     "Signer #1 certificate SHA-256 digest: "
-    "ac6193307fb0b70113aae205d7549406f96e063bc5491b67b1d5694a34b0e339\n"
+    "81266cf20bb09069e4d1268bb2efbee14d8dc8498dcad9163675fd4b720a8cf5\n"
 )
 PROTOCOL_NODE = """\
     E: meta-data (line=12)
@@ -107,7 +107,7 @@ class InstallDescriptorTest(unittest.TestCase):
             "releaseTag": TAG,
             "schema": "io.panelassistant.android.install.v1",
             "signerCertificateSha256": (
-                "ac6193307fb0b70113aae205d7549406f96e063bc5491b67b1d5694a34b0e339"
+                "81266cf20bb09069e4d1268bb2efbee14d8dc8498dcad9163675fd4b720a8cf5"
             ),
             "supportedAbis": ["arm64-v8a", "armeabi-v7a"],
             "versionCode": 701,

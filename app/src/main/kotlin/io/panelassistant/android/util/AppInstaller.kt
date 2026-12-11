@@ -44,7 +44,7 @@ object AppInstaller {
     internal enum class InstallRoute { SU, DAEMON, CONFIRMED, NONE }
 
     // Pinned signers (public certificate fingerprints — NOT secrets).
-    private const val RELEASE_SIGNER = "ac6193307fb0b70113aae205d7549406f96e063bc5491b67b1d5694a34b0e339"
+    private const val RELEASE_SIGNER = "81266cf20bb09069e4d1268bb2efbee14d8dc8498dcad9163675fd4b720a8cf5"
     /** This app's own pin: what a self-update candidate must match. */
     val HA_PANELD = Pin(AppIdentity.OWN, RELEASE_SIGNER)
     val COMPANION_MINIMAL = Pin("io.homeassistant.companion.android.minimal", "11194ba809b42ddf0e1a7dec6842a59c7ff1119c5482e95febffd5c6014daa5a")

@@ -12,7 +12,7 @@ class AppInstallerPinTest {
 
     @Test fun theAppPinsItsOwnPackageUnderTheReleaseSigner() {
         assertEquals(BuildConfig.APPLICATION_ID, AppInstaller.HA_PANELD.pkg)
-        assertEquals("ac6193307fb0b70113aae205d7549406f96e063bc5491b67b1d5694a34b0e339", signer)
+        assertEquals("81266cf20bb09069e4d1268bb2efbee14d8dc8498dcad9163675fd4b720a8cf5", signer)
         assertNull(AppInstaller.pinRefusal(AppIdentity.OWN, listOf(signer), AppInstaller.HA_PANELD))
     }
 
