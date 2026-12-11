@@ -9,7 +9,7 @@ import logs from './language-layout/pages/logs.mjs';
 const checks = [
   { page: dashboard, locale: 'nl', selector: '#noisyentities th.rate', container: 'th' },
   { page: dashboard, locale: 'cs', selector: '#noisyentities th.payload', container: 'th' },
-  { page: entities, locale: 'uk', selector: '[data-table="current"] .col-override button[data-sort]', container: 'th' },
+  { page: entities, locale: 'ru', selector: '[data-table="current"] .col-override button[data-sort]', container: 'th' },
   { page: entities, locale: 'de', selector: '.entity-issue-head .pill', container: '.entity-issues', box: true },
   { page: logs, locale: 'en', selector: '.note code', container: '.note' },
   { page: configure, locale: 'de', selector: '#cfg-voice_pipelines .flabel-tail', container: '.frow', box: true, width: 320, fontSize: 24 },

@@ -9,7 +9,7 @@ import { attachUiSocket, loopbackAnswer } from './fixtures/ui-socket.mjs';
 
 const assets = join(process.cwd(), '../../app/src/main/assets');
 const fixtures = join(process.cwd(), '../../app/build/test-fixtures/pickles');
-const locales = ['en', 'de', 'fr', 'it', 'es', 'zh-Hans', 'nl', 'pl', 'uk'];
+const locales = ['en', 'de', 'fr', 'it', 'es', 'zh-Hans', 'nl', 'pl'];
 const endpoints = { configure: '/api/v1/config', dashboard: '/api/v1/info', api: '/api/v1/openapi.json', profiles: '/api/v1/profiles' };
 const names = { configure: 'config', dashboard: 'info', api: 'openapi.json', profiles: 'profiles' };
 const schema = [{ key: 'touch_sound', label: 'Touch sound', group: 'Behaviour', type: 'BOOL', tier: 'BASIC', available: true, help: 'Touch sound' }];

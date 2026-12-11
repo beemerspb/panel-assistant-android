@@ -202,7 +202,7 @@ async function openRig(t, options, path = '/', browserType = chromium) {
 for (const [engine, browserType] of [['Chromium', chromium], ['WebKit', webkit]]) {
   const run = existsSync(browserType === chromium ? chrome : browserType.executablePath()) ? test : test.skip;
   run(`Setup entity progress fits every locale at narrow and large text sizes in ${engine}`, async (t) => {
-    for (const locale of ['en', 'cs', 'de', 'es', 'fr', 'it', 'nl', 'pl', 'pt-BR', 'uk', 'zh-Hans']) {
+    for (const locale of ['en', 'cs', 'de', 'es', 'fr', 'it', 'nl', 'pl', 'pt-BR', 'ru', 'zh-Hans']) {
       const catalogue = JSON.parse(await readFile(new URL(`../../app/src/main/assets/i18n/${locale}.json`, import.meta.url), 'utf8'));
       const rig = await openRig(t, {
         initialJourney: journey('render_proof', {

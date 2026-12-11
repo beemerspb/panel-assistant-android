@@ -241,7 +241,7 @@ test('Consequential field instructions stay visible while entering secrets', { t
     const browser = await launch(engine);
     try {
       const page = await browser.newPage({ viewport: { width:view.width, height:view.height } });
-      await measureCell(page, origin, configure, view, 'light', 'uk');
+      await measureCell(page, origin, configure, view, 'light', 'ru');
       const input = page.locator('#cfg-ha_token input');
       const instruction = await page.evaluate(() => HaI18n.t('configure.secret.blank_keeps_current', 'blank keeps current'));
       const note = page.getByText(instruction, { exact:true });
