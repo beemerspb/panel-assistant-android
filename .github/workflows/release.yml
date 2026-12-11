@@ -618,7 +618,7 @@ jobs:
           signed_apk="dist/$apk_name"
           apk_idsig="$signed_apk.idsig"
           expected_version_name="${RELEASE_TAG#v}"
-          expected_signer_digest=ac6193307fb0b70113aae205d7549406f96e063bc5491b67b1d5694a34b0e339
+          expected_signer_digest=81266cf20bb09069e4d1268bb2efbee14d8dc8498dcad9163675fd4b720a8cf5
           /usr/bin/install -d -m 0755 dist
 
           "$build_tools/apksigner" sign \
@@ -887,7 +887,7 @@ jobs:
           }
           trap cleanup_release_proofs EXIT
 
-          expected_signer_digest=ac6193307fb0b70113aae205d7549406f96e063bc5491b67b1d5694a34b0e339
+          expected_signer_digest=81266cf20bb09069e4d1268bb2efbee14d8dc8498dcad9163675fd4b720a8cf5
 
           authenticate_apk() {
             subject_apk=$1
@@ -1050,7 +1050,7 @@ jobs:
               --arg release_tag "$RELEASE_TAG" \
               --argjson version_code "$version_code" \
               --arg version_name "$version_name" \
-              '{apkName:$apk_name,apkSha256:$apk_sha256,apkSize:$apk_size,databaseCompatibility:$database_compatibility,launchComponent:($package_id+"/io.panelassistant.android.MainActivity"),minSdk:$min_sdk,packageId:$package_id,releaseTag:$release_tag,schema:"io.panelassistant.android.install.v1",signerCertificateSha256:"ac6193307fb0b70113aae205d7549406f96e063bc5491b67b1d5694a34b0e339",supportedAbis:["arm64-v8a","armeabi-v7a"],versionCode:$version_code,versionName:$version_name}' \
+              '{apkName:$apk_name,apkSha256:$apk_sha256,apkSize:$apk_size,databaseCompatibility:$database_compatibility,launchComponent:($package_id+"/io.panelassistant.android.MainActivity"),minSdk:$min_sdk,packageId:$package_id,releaseTag:$release_tag,schema:"io.panelassistant.android.install.v1",signerCertificateSha256:"81266cf20bb09069e4d1268bb2efbee14d8dc8498dcad9163675fd4b720a8cf5",supportedAbis:["arm64-v8a","armeabi-v7a"],versionCode:$version_code,versionName:$version_name}' \
               > "$expected_descriptor"
             if ! /usr/bin/cmp --silent "$expected_descriptor" "dist/$descriptor_name"; then
               echo "::error::Install descriptor is not the exact canonical 13-field APK contract."
@@ -1112,7 +1112,7 @@ jobs:
           /usr/bin/chmod 0600 "$private_key"
           /usr/bin/openssl pkey -in "$private_key" -pubout -out "$public_key"
           signing_public_key_sha256=$(/usr/bin/openssl pkey -pubin -in "$public_key" -outform DER | /usr/bin/sha256sum | /usr/bin/cut -d' ' -f1)
-          if [ "$signing_public_key_sha256" != 502bf38874682ff337f187022b904adbc3ab0b387fd7ceb4043ce722997273f3 ]; then
+          if [ "$signing_public_key_sha256" != 4aa254accc4eb110a34452ef399fc463514a5edf90778b12bafb6276fca2539c ]; then
             echo "::error::APK signing key does not match the release proof authority."
             exit 1
           fi
@@ -1196,7 +1196,7 @@ jobs:
             > "$final_dir/release-certificate.pem"
           /usr/bin/openssl x509 -pubkey -noout -in "$final_dir/release-certificate.pem" > "$public_key"
           trusted_public_key_sha256=$(/usr/bin/openssl pkey -pubin -in "$public_key" -outform DER | /usr/bin/sha256sum | /usr/bin/cut -d' ' -f1)
-          if [ "$trusted_public_key_sha256" != 502bf38874682ff337f187022b904adbc3ab0b387fd7ceb4043ce722997273f3 ]; then
+          if [ "$trusted_public_key_sha256" != 4aa254accc4eb110a34452ef399fc463514a5edf90778b12bafb6276fca2539c ]; then
             echo "::error::Final release proof authority is not trusted."
             exit 1
           fi
@@ -1210,7 +1210,7 @@ jobs:
           mapfile -t signer_digests < <("$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --v4-signature-file "$apk_idsig" --print-certs "dist/$apk_name" | /usr/bin/sed -n 's/^Signer #[0-9][0-9]* certificate SHA-256 digest: //p')
           signer_digest=$(/usr/bin/printf '%s' "${signer_digests[0]:-}" | /usr/bin/tr '[:upper:]' '[:lower:]')
           if [ "${#signer_digests[@]}" -ne 1 ] || \
-             [ "$signer_digest" != ac6193307fb0b70113aae205d7549406f96e063bc5491b67b1d5694a34b0e339 ]; then
+             [ "$signer_digest" != 81266cf20bb09069e4d1268bb2efbee14d8dc8498dcad9163675fd4b720a8cf5 ]; then
             echo "::error::Final release APK signer is not the release authority: $apk_name"
             exit 1
           fi
@@ -1257,7 +1257,7 @@ jobs:
                .releaseTag == $release_tag and .schema == "io.panelassistant.android.install.v1" and
                .packageId == $package_id and .versionCode == $version_code and .versionName == $version_name and
                .launchComponent == ($package_id+"/io.panelassistant.android.MainActivity") and
-               .signerCertificateSha256 == "ac6193307fb0b70113aae205d7549406f96e063bc5491b67b1d5694a34b0e339"' \
+               .signerCertificateSha256 == "81266cf20bb09069e4d1268bb2efbee14d8dc8498dcad9163675fd4b720a8cf5"' \
               "dist/$descriptor_name" >/dev/null; then
               echo "::error::Final signed descriptor does not bind the exact final release APK."
               exit 1
