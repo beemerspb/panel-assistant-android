@@ -778,7 +778,7 @@ if [ -n "$v4_signature_file" ]; then
     exit 95
   fi
 fi
-printf '%s\n' 'Signer #1 certificate SHA-256 digest: ac6193307fb0b70113aae205d7549406f96e063bc5491b67b1d5694a34b0e339'
+printf '%s\n' 'Signer #1 certificate SHA-256 digest: 81266cf20bb09069e4d1268bb2efbee14d8dc8498dcad9163675fd4b720a8cf5'
 # Like the real tool, --print-certs-pem follows the signer lines with each certificate's PEM. The
 # test signing certificate stands in for the release one; the cases run from the case directory.
 if [ "$print_certs_pem" -eq 1 ]; then
@@ -1158,7 +1158,7 @@ fi
 
 if grep -Fq 'release-input/panel-assistant-unsigned.apk' <<<"$asset_step" && \
    grep -Fq 'if [ "$package_name" != io.panelassistant.android ]; then' <<<"$asset_step" && \
-   [ "$(grep -Fc 'expected_signer_digest=ac6193307fb0b70113aae205d7549406f96e063bc5491b67b1d5694a34b0e339' <<<"$asset_step")" -eq 1 ] && \
+   [ "$(grep -Fc 'expected_signer_digest=81266cf20bb09069e4d1268bb2efbee14d8dc8498dcad9163675fd4b720a8cf5' <<<"$asset_step")" -eq 1 ] && \
    [ "$(grep -Fc 'authenticate_apk "$signed_apk" "$apk_name"' <<<"$proof_step")" -eq 1 ]; then
   pass "the APK is signed and authenticated under the one release certificate"
 else
