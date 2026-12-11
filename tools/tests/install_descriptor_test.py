@@ -305,7 +305,7 @@ E: foreign-root (line=20)
     def test_signer_must_be_one_exact_release_certificate(self):
         with self.assertRaisesRegex(descriptor.DescriptorError, "exactly one"):
             descriptor.parse_signer(SIGNER + SIGNER.replace("#1", "#2"))
-        foreign = SIGNER.replace("ac619330", "bc619330")
+        foreign = SIGNER.replace("81266cf2", "91266cf2")
         with self.assertRaisesRegex(descriptor.DescriptorError, "release authority"):
             descriptor.parse_signer(foreign)
 
@@ -446,7 +446,7 @@ E: foreign-root (line=20)
     def test_protocol_companion_requires_distinct_authenticated_release_apks(self):
         with self.assertRaisesRegex(descriptor.DescriptorError, "repeats"):
             self.protocol(apks=[self.apk, self.apk])
-        for signer in (SIGNER.replace("ac619330", "bc619330"), SIGNER + SIGNER.replace("#1", "#2")):
+        for signer in (SIGNER.replace("81266cf2", "91266cf2"), SIGNER + SIGNER.replace("#1", "#2")):
             with self.subTest(signer=signer), self.assertRaises(descriptor.DescriptorError):
                 self.protocol(signer=signer)
         for badging in (BADGING.replace("io.panelassistant.android' versionCode", "com.foreign.app' versionCode"), BADGING.replace("1.2.3-rc1", "1.2.4")):
@@ -476,13 +476,13 @@ E: foreign-root (line=20)
         self.assertEqual((json.dumps(expected, separators=(",", ":"), sort_keys=True) + "\n").encode("ascii"), protocol_output.read_bytes())
         output.unlink()
         protocol_output.unlink()
-        signer.write_text(signer.read_text().replace("ac619330", "bc619330"))
+        signer.write_text(signer.read_text().replace("81266cf2", "91266cf2"))
         result = subprocess.run(command, capture_output=True, text=True)
         self.assertEqual(1, result.returncode)
         self.assertIn("release authority", result.stderr)
         self.assertFalse(output.exists())
         self.assertFalse(protocol_output.exists())
-        signer.write_text(signer.read_text().replace("bc619330", "ac619330"))
+        signer.write_text(signer.read_text().replace("91266cf2", "81266cf2"))
         # A failing companion cannot publish a new V1 output either.
         aapt.write_text(aapt.read_text().replace("hapaneld-native:v1:3:3", "hapaneld-native:v1:4:3"))
         result = subprocess.run(command, capture_output=True, text=True)

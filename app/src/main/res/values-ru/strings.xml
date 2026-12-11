@@ -1,7 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name" translatable="false">Panel Assistant</string>
-    <string name="wordmark_description" translatable="false">Panel Assistant</string>
     <string name="a11y_description">Отправляет нажатия аппаратных кнопок панели в Home Assistant и позволяет панели управления выполнять касания и делать снимки экрана. Содержимое окон других приложений читается только для выбора Panel Assistant, когда Android спрашивает, какое приложение использовать в качестве главного, и для нажатия кнопки «Установить» при подтверждении обновления этого приложения.</string>
     <string name="config_service_starting">Запуск службы конфигурации…</string>
     <string name="config_service_not_ready">Служба конфигурации еще не готова.</string>

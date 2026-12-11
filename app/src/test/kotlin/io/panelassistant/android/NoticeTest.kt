@@ -345,7 +345,7 @@ class NoticeTest {
         val addressWords = mapOf(
             "values" to "address", "values-cs" to "adres", "values-de" to "adresse", "values-es" to "dirección",
             "values-fr" to "adresse", "values-it" to "indirizzo", "values-nl" to "adres", "values-pl" to "adres",
-            "values-pt-rBR" to "endereço", "values-zh-rCN" to "地址",
+            "values-pt-rBR" to "endereço", "values-ru" to "адрес", "values-zh-rCN" to "地址",
         )
         // Source-text reason: plain JVM tests have no resource table, so the shipped strings are read as data.
         val shipped = java.io.File("src/main/res").listFiles { file -> file.resolve("strings.xml").isFile }.orEmpty()
