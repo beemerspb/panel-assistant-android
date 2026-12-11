@@ -2646,7 +2646,7 @@
     "dashboard.banner.auth_rejected.action": {
       "sourceHash": "521df20fbc23f0d26403dd8d82708d66019af14cc2081330ea88e5f3854d719a",
       "state": "machine-draft",
-      "text": "Настройки → Подключение Home Assistant"
+      "text": "Настройка → Подключение Home Assistant"
     },
     "dashboard.banner.auth_rejected.explanation": {
       "sourceHash": "e414f00aea1c8c8d9ac8a59a1fa6902c8fca809a1ad9990d1bed61898c4d8e96",
@@ -2721,7 +2721,7 @@
     "dashboard.banner.manage_install": {
       "sourceHash": "3a44b8764e7cc637360c1249abf2574724b61a152b99714fd55f09cdccd6999a",
       "state": "machine-draft",
-      "text": "Управление на вкладке Install →"
+      "text": "Управление на вкладке «Установка» →"
     },
     "dashboard.banner.no_renderer.configure_prefix": {
       "sourceHash": "347dcddfe6ed4b781e2df904a5b062bd74247f2dae27fd9f19f9fb4ffad57070",
@@ -2766,7 +2766,7 @@
     "dashboard.banner.schema_rollback.configure_action": {
       "sourceHash": "d8ec542d4afb557de9d173fa65c10ad47c3b9357a741084ceb548c815c8df1af",
       "state": "machine-draft",
-      "text": "Проверить Настройки →"
+      "text": "Перейти в «Настройка» →"
     },
     "dashboard.banner.schema_rollback.explanation": {
       "sourceHash": "046030ae07aa906959b9ee562f63453ce1906dfa2607da9e06d030d1dfa5fb94",
@@ -2916,7 +2916,7 @@
     "dashboard.camera.configure_link": {
       "sourceHash": "6870136fd6944e6b56c7e4665108db488f5a2bf7ad7190c4183ed41eccd8a3cc",
       "state": "machine-draft",
-      "text": "Настроить → Камера"
+      "text": "Настройка → Камера"
     },
     "dashboard.camera.delivery.measuring": {
       "sourceHash": "821d52cb24753a97c13c311ade54818df413a5db241e340710b26e26ef2c1b55",
@@ -2951,7 +2951,7 @@
     "dashboard.camera.delivery.short_help": {
       "sourceHash": "df7455427a2aa173ab64715f3d544617593051440b36c4dc33aa5d30533b97fc",
       "state": "machine-draft",
-      "text": "· снизьте частоту кадров или разрешение в Настроить → Камера, либо примите текущую скорость; причина дефицита не установлена"
+      "text": "· снизьте частоту кадров или разрешение в «Настройка» → Камера, либо примите текущую скорость; причина дефицита не установлена"
     },
     "dashboard.camera.encoder.output_unavailable": {
       "sourceHash": "22f1442df9b228b9b287aa441c2ccc7db7db297a2344a2d77ac4bc45d9d48988",
@@ -3731,7 +3731,7 @@
     "dashboard.controls.no_separate_launcher": {
       "sourceHash": "a0116188ce3a91b305615048528239170e2e9c75bac41e89dc3d0da3b369403c",
       "state": "machine-draft",
-      "text": "Отдельный лаунчер отсутствует — тот же, что в Admin"
+      "text": "Отдельного запуска нет — используется тот же, что в «Запуск администратора»"
     },
     "dashboard.controls.reboot": {
       "sourceHash": "fba023ca78ebb022146bbfe95e638d252b0727075bff6b4661f26dbe1e1a8fd0",
@@ -4061,7 +4061,7 @@
     "dashboard.link.edit_configure": {
       "sourceHash": "d75a23f2180bbf4b16cdb8deab9099a4a9aec9709e122e21c211e080d535ca91",
       "state": "machine-draft",
-      "text": "Редактировать на вкладке Configure"
+      "text": "Изменить на вкладке «Настройка»"
     },
     "dashboard.link.open": {
       "sourceHash": "ed077f3d8125d60dca1979c7133601bd187d47c73ed9975028f677e49e709942",
@@ -4071,7 +4071,7 @@
     "dashboard.link.open_install": {
       "sourceHash": "f5ed36e35c39c2b351302d18126528be7471de98ed623c0018f0881a2b9426a5",
       "state": "machine-draft",
-      "text": "Открыть на вкладке Install"
+      "text": "Открыть на вкладке «Установка»"
     },
     "dashboard.live.led": {
       "sourceHash": "498785455dcb5a9e49d815731ead0399021427b333d2b29c79075525c12c2c17",
@@ -12336,7 +12336,7 @@
     "setup.renderer.failure.explanation": {
       "sourceHash": "89457edb6167b9b02c6b64d12b9b1816eb9f7fec76ba11facc009ebd59d1d9fa",
       "state": "machine-draft",
-      "text": "Выберите встроенный рендерер Panel Assistant (или другое приложение) в карточке Dashboard в настройках, затем вернитесь сюда."
+      "text": "Выберите встроенный рендерер Panel Assistant (или другое приложение) в карточке «Панель управления» в настройках, затем вернитесь сюда."
     },
     "setup.renderer.failure.package_missing": {
       "sourceHash": "70b629f6057b064596a9a4cb7b121cbb963a31ce656d180885977d33164934a1",
