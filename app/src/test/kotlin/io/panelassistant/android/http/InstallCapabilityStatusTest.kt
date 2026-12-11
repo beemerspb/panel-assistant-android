@@ -1,0 +1,43 @@
+package io.panelassistant.android.http
+
+import io.panelassistant.android.control.PrivilegedRouteObservation
+import java.io.File
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class InstallCapabilityStatusTest {
+    @Test fun statusContractOffersAnInstallRouteOnlyWhenThePanelCanUseOne() {
+        val routes = listOf(
+            (false to false) to "none",
+            (true to false) to "api",
+            (false to true) to "api",
+        )
+        routes.forEach { (route, expected) ->
+            val (su, helper) = route
+            val privilege = PrivilegedRouteObservation(directSuReady = su, helperRootReady = helper)
+            assertEquals(expected, JSONObject("{${installCapabilityStatusJson(privilege)}}").getString("install_capability"))
+        }
+    }
+
+    @Test fun aRootlessPanelThatMayAskAndroidToInstallItsUpdateOffersARoute() {
+        val rootless = PrivilegedRouteObservation(directSuReady = false, helperRootReady = false)
+        assertEquals("none", JSONObject("{${installCapabilityStatusJson(rootless, confirmedSelfUpdate = false)}}").getString("install_capability"))
+        assertEquals("api", JSONObject("{${installCapabilityStatusJson(rootless, confirmedSelfUpdate = true)}}").getString("install_capability"))
+    }
+
+    @Test fun statusSchemaDocumentsTheMachineReadableRoute() {
+        // Source-text reason: the shipped OpenAPI document is the public status contract.
+        val api = JSONObject(File("src/main/assets/openapi.json").readText())
+        val schema = api.getJSONObject("paths").getJSONObject("/api/v1/status")
+            .getJSONObject("get").getJSONObject("responses").getJSONObject("200")
+            .getJSONObject("content").getJSONObject("application/json").getJSONObject("schema")
+        val required = schema.getJSONArray("required")
+        assertEquals(1, (0 until required.length()).count { required.getString(it) == "install_capability" })
+        val field = schema.getJSONObject("properties").getJSONObject("install_capability")
+        assertEquals("string", field.getString("type"))
+        assertEquals(listOf("api", "none"), field.getJSONArray("enum").let { values ->
+            (0 until values.length()).map(values::getString)
+        })
+    }
+}

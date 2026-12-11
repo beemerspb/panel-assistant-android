@@ -1,0 +1,5 @@
+service hapaneld_helper /data/local/hapaneld-helper --supervise
+    class main
+    user root
+    group root
+    seclabel u:r:su:s0

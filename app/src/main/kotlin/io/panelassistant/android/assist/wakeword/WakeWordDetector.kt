@@ -1,0 +1,165 @@
+package io.panelassistant.android.assist.wakeword
+
+import io.panelassistant.android.audio.PcmConsumer
+import io.panelassistant.android.audio.PcmFrame
+
+/** One wake word heard: which model, its phrase, the window-mean probability (0..1), the cutoff it met and when. */
+data class WakeWordHit(
+    val modelId: String,
+    val phrase: String,
+    val probability: Float,
+    /** Capture timestamp of the frame that completed the detection, `System.nanoTime()` base. */
+    val timestampNs: Long,
+    /** The cutoff the mean met, the sensitivity offset applied. */
+    val cutoff: Float = 0f,
+)
+
+/** Hears every scored window mean once a model has warmed up, with the cutoff it is judged against. */
+fun interface WakeWordScoreListener {
+    fun onScore(modelId: String, mean: Float, cutoff: Float)
+}
+
+/** A model ready to score: its manifest plus a scorer bound to it. */
+class LoadedWakeWordModel(val config: MicroWakeWordModelConfig, val scorer: WakeWordScorer) : AutoCloseable {
+    override fun close() = scorer.close()
+}
+
+/**
+ * Runs up to [maxActive] wake-word models over the shared microphone stream and reports hits.
+ *
+ * Detection policy (per model, mirroring the ESPHome `micro_wake_word` component):
+ * - every inference's probability enters a ring of [MicroWakeWordModelConfig.slidingWindowSize];
+ *   the model fires when the ring mean is at or above [MicroWakeWordModelConfig.probabilityCutoff]
+ * - the first [warmupInferences] inferences after load or reset never fire, because the frontend's
+ *   noise and gain estimates are still settling
+ * - after a hit the ring is cleared and the model stays silent for [cooldownChunks] frames of capture
+ *   time, so a lease paused for a turn comes back with the cooldown already spent
+ *
+ * Frames are scored on the delivering thread; [onFrame] does the inference inline and returns.
+ * Nothing here touches the main looper.
+ */
+class WakeWordDetector(
+    models: List<LoadedWakeWordModel>,
+    private val listener: (WakeWordHit) -> Unit,
+    maxActive: Int = DEFAULT_MAX_ACTIVE,
+    private val cooldownChunks: Int = DEFAULT_COOLDOWN_CHUNKS,
+    private val warmupInferences: Int = DEFAULT_WARMUP_INFERENCES,
+    /**
+     * Hears the highest window mean of each approach that came within reach of a model's cutoff without
+     * firing, once the approach is over, so a wake word that is heard but never quite fires can be diagnosed.
+     */
+    private val nearMiss: (modelId: String, mean: Float) -> Unit = { _, _ -> },
+    /** Added to every model's cutoff: negative wakes more readily, positive asks for a clearer match. */
+    private val cutoffOffset: Float = 0f,
+) : PcmConsumer, AutoCloseable {
+
+    /** True once every loaded model has stopped: the listener is armed but can no longer hear. */
+    val exhausted: Boolean get() = slots.isNotEmpty() && slots.all { it.model.scorer.let { s -> s is NativeMicroWakeWord && s.failed } }
+
+    private class Slot(val model: LoadedWakeWordModel) {
+        val window = IntArray(model.config.slidingWindowSize)
+        var next = 0
+        var inferences = 0L
+        // Capture time up to which firing stays suppressed after a hit; MIN_VALUE when no cooldown runs.
+        var cooldownUntilNs = Long.MIN_VALUE
+        var approachPeak = 0f
+
+        fun clearWindow() {
+            window.fill(0)
+            next = 0
+        }
+
+        fun rearm() {
+            clearWindow()
+            inferences = 0
+        }
+    }
+
+    private val slots: List<Slot>
+
+    init {
+        require(maxActive >= 1) { "maxActive must be at least 1" }
+        require(models.size <= maxActive) { "${models.size} models exceed maxActive=$maxActive" }
+        require(cooldownChunks >= 0) { "cooldownChunks must not be negative" }
+        require(warmupInferences >= 0) { "warmupInferences must not be negative" }
+        slots = models.map(::Slot)
+    }
+
+    val modelIds: List<String> get() = slots.map { it.model.config.id }
+
+    /**
+     * The owner's wake-word test reads the live scores here rather than running a second scorer, which a
+     * PX30 could not afford. Set from another thread; null when nothing is listening to the scores.
+     */
+    @Volatile
+    var scoreListener: WakeWordScoreListener? = null
+
+    override fun onFrame(frame: PcmFrame) {
+        for (slot in slots) {
+            // Scoring continues through the cooldown so the window is live again when it ends; only firing
+            // is suppressed, for cooldownChunks frames of capture time measured from the hit. Capture time,
+            // not delivered frames: a lease paused for a turn comes back with the cooldown spent, and an
+            // irregular frame cadence can neither shorten nor stretch it.
+            val coolingDown = slot.cooldownUntilNs != Long.MIN_VALUE && frame.timestampNs <= slot.cooldownUntilNs
+            val probability = slot.model.scorer.score(frame.samples, frame.samples.size)
+            if (probability < 0) continue
+            slot.inferences++
+            slot.window[slot.next] = probability
+            slot.next = (slot.next + 1) % slot.window.size
+            if (slot.inferences <= warmupInferences) continue
+            if (coolingDown) continue
+            val mean = slot.window.sum().toFloat() / (slot.window.size * WakeWordScorer.MAX_PROBABILITY)
+            val cutoff = (slot.model.config.probabilityCutoff + cutoffOffset).coerceIn(MIN_CUTOFF, MAX_CUTOFF)
+            scoreListener?.onScore(slot.model.config.id, mean, cutoff)
+            if (mean >= NEAR_MISS_FLOOR && mean < cutoff) {
+                slot.approachPeak = maxOf(slot.approachPeak, mean)
+            } else if (mean < NEAR_MISS_FLOOR && slot.approachPeak > 0f) {
+                nearMiss(slot.model.config.id, slot.approachPeak)
+                slot.approachPeak = 0f
+            }
+            if (mean >= cutoff) {
+                slot.approachPeak = 0f
+                slot.clearWindow()
+                slot.cooldownUntilNs = if (cooldownChunks == 0) Long.MIN_VALUE else frame.timestampNs + cooldownChunks * FRAME_NS
+                listener(WakeWordHit(slot.model.config.id, slot.model.config.wakeWord, mean, frame.timestampNs, cutoff))
+            }
+        }
+    }
+
+    /** A gap in the stream invalidates every model's streaming context; start each afresh. */
+    override fun onDropped(count: Int) {
+        for (slot in slots) {
+            slot.model.scorer.reset()
+            slot.rearm()
+        }
+    }
+
+    override fun close() {
+        slots.forEach { it.model.close() }
+    }
+
+    companion object {
+        const val DEFAULT_MAX_ACTIVE = 2
+
+        /** 2 s of 10 ms frames. */
+        const val DEFAULT_COOLDOWN_CHUNKS = 200
+
+        /** One delivered frame's span of capture time. */
+        private const val FRAME_NS = 10_000_000L
+
+        /** Matches ESPHome's MIN_SLICES_BEFORE_DETECTION. */
+        const val DEFAULT_WARMUP_INFERENCES = 100
+
+        /** A window mean at or above this, short of the cutoff, is worth a diagnostic line. */
+        const val NEAR_MISS_FLOOR = 0.5f
+        private const val MIN_CUTOFF = 0.5f
+        private const val MAX_CUTOFF = 0.99f
+
+        /** The `voice_sensitivity` setting as an offset to each model's own cutoff. */
+        fun cutoffOffset(sensitivity: String?): Float = when (sensitivity?.trim()?.lowercase()) {
+            "low" -> 0.02f
+            "high" -> -0.12f
+            else -> 0f
+        }
+    }
+}

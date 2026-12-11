@@ -1,0 +1,131 @@
+package io.panelassistant.android.util
+
+import android.content.pm.PackageInstaller
+import io.panelassistant.android.util.ConfirmedSelfInstaller.SessionReport
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ConfirmedSelfInstallerTest {
+    private fun reports(vararg items: SessionReport) = Channel<SessionReport>(Channel.UNLIMITED).apply {
+        items.forEach { trySend(it) }
+    }
+
+    @Test fun aConfirmedSessionShowsAndroidsConfirmationAnnouncesItOnceAndSucceeds() = runTest {
+        var shown = 0
+        var announced = 0
+        val outcome = ConfirmedSelfInstaller.follow(
+            reports(
+                SessionReport(PackageInstaller.STATUS_PENDING_USER_ACTION, null),
+                SessionReport(PackageInstaller.STATUS_PENDING_USER_ACTION, null),
+                SessionReport(PackageInstaller.STATUS_SUCCESS, null),
+            ),
+            showConfirmation = { shown++; true },
+            onAwaitingConfirmation = { announced++ },
+            successConfirmed = { true },
+        )
+        assertEquals(InstallOutcome.Succeeded, outcome)
+        assertEquals(2, shown)
+        assertEquals(1, announced)
+    }
+
+    @Test fun anAbortedSessionIsRetryableAndNamesBothCauses() = runTest {
+        val outcome = ConfirmedSelfInstaller.follow(
+            reports(
+                SessionReport(PackageInstaller.STATUS_PENDING_USER_ACTION, null),
+                SessionReport(PackageInstaller.STATUS_FAILURE_ABORTED, "user"),
+            ),
+            showConfirmation = { true },
+            onAwaitingConfirmation = {},
+            successConfirmed = { true },
+        )
+        assertTrue(outcome is InstallOutcome.Retryable)
+        assertEquals(
+            "update not installed: cancelled on the panel or refused by its package verifier (user)",
+            (outcome as InstallOutcome.Failure).message,
+        )
+    }
+
+    @Test fun aConfirmationThePanelCannotShowEndsTheAttempt() = runTest {
+        var announced = false
+        val outcome = ConfirmedSelfInstaller.follow(
+            reports(SessionReport(PackageInstaller.STATUS_PENDING_USER_ACTION, null)),
+            showConfirmation = { false },
+            onAwaitingConfirmation = { announced = true },
+            successConfirmed = { true },
+        )
+        assertTrue(outcome is InstallOutcome.Retryable)
+        assertEquals(false, announced)
+    }
+
+    @Test fun nobodyTappingEndsAsRetryableAfterTheTimeout() = runTest {
+        val outcome = ConfirmedSelfInstaller.follow(
+            reports(SessionReport(PackageInstaller.STATUS_PENDING_USER_ACTION, null)),
+            showConfirmation = { true },
+            onAwaitingConfirmation = {},
+            successConfirmed = { true },
+            timeoutMs = 1_000L,
+        )
+        assertTrue(outcome is InstallOutcome.Retryable)
+        assertEquals("update not confirmed on the panel in time", (outcome as InstallOutcome.Retryable).message)
+    }
+
+    @Test fun storageBlockedAndUnknownFailuresStayRetryable() {
+        for (status in listOf(
+            PackageInstaller.STATUS_FAILURE_STORAGE,
+            PackageInstaller.STATUS_FAILURE_BLOCKED,
+            PackageInstaller.STATUS_FAILURE,
+        )) {
+            val step = ConfirmedSelfInstaller.classify(SessionReport(status, "reason"))
+            assertTrue("status $status", (step as ConfirmedSelfInstaller.Step.Done).outcome is InstallOutcome.Retryable)
+        }
+    }
+
+    @Test fun anIncompatiblePackageIsADurableRejection() {
+        val step = ConfirmedSelfInstaller.classify(SessionReport(PackageInstaller.STATUS_FAILURE_INCOMPATIBLE, "signatures"))
+        assertTrue((step as ConfirmedSelfInstaller.Step.Done).outcome is InstallOutcome.Rejected)
+    }
+
+    @Test fun aReportedSuccessWithoutTheNewVersionInstalledIsNotASuccess() = runTest {
+        // A report that did not come from a finished install (a forged broadcast) must not leave the caller
+        // holding its success-only state.
+        val outcome = ConfirmedSelfInstaller.follow(
+            reports(SessionReport(PackageInstaller.STATUS_SUCCESS, null)),
+            showConfirmation = { true },
+            onAwaitingConfirmation = {},
+            successConfirmed = { false },
+        )
+        assertEquals(
+            "install reported success but the new version is not installed",
+            (outcome as? InstallOutcome.Retryable)?.message,
+        )
+    }
+
+    @Test fun aSuccessThatCannotBeVerifiedIsNotASuccess() = runTest {
+        // The installed-version lookup can throw (package manager unavailable); that is not proof of success.
+        val outcome = ConfirmedSelfInstaller.follow(
+            reports(SessionReport(PackageInstaller.STATUS_SUCCESS, null)),
+            showConfirmation = { true },
+            onAwaitingConfirmation = {},
+            successConfirmed = { throw IllegalStateException("package lookup failed") },
+        )
+        assertEquals(
+            "install reported success but the new version is not installed",
+            (outcome as? InstallOutcome.Retryable)?.message,
+        )
+    }
+
+    @Test fun aConfirmationOpensOnlyASystemApp() {
+        assertTrue(ConfirmedSelfInstaller.mayShowConfirmation(android.content.pm.ApplicationInfo.FLAG_SYSTEM))
+        assertEquals(false, ConfirmedSelfInstaller.mayShowConfirmation(0))
+        assertEquals(false, ConfirmedSelfInstaller.mayShowConfirmation(null))
+    }
+
+    @Test fun theInstalledVersionMustReachTheCandidate() {
+        assertTrue(ConfirmedSelfInstaller.installedAtLeast(1251L, 1251L))
+        assertEquals(false, ConfirmedSelfInstaller.installedAtLeast(1250L, 1251L))
+        assertEquals(false, ConfirmedSelfInstaller.installedAtLeast(null, 1251L))
+    }
+}

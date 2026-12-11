@@ -1,0 +1,4 @@
+{
+  "about": "Layout breakages only a shorter translation can fix: English must stay as it is and no layout keeps the label whole at this width. Reported on every run; an entry that no longer occurs fails as stale and must be removed. Fix by shortening the translation, then delete the entry.",
+  "issues": []
+}

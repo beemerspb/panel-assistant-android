@@ -1,0 +1,1620 @@
+package io.panelassistant.android.control
+
+import io.panelassistant.android.device.ScreenOff
+import io.panelassistant.android.sensors.HaPresenceActivityMarker
+import io.panelassistant.android.sensors.HaPresenceAggregate
+import io.panelassistant.android.sensors.HaPresencePhase
+import io.panelassistant.android.sensors.HaPresenceRequest
+import io.panelassistant.android.sensors.HaPresenceSelectedHistory
+import io.panelassistant.android.sensors.HaPresenceTransition
+import io.panelassistant.android.sensors.HaPresenceValue
+import io.panelassistant.android.sensors.ProximityCalibrationEngine
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.runBlocking
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class AutoSleepControllerTest {
+    @Test fun `restored learning survives a newer panel configuration refresh`() = runTest {
+        val h = virtualHarness(source = "panel")
+        try {
+            h.start()
+            assertTrue(h.controller.noteProximityState(false))
+            h.await { h.status().getBoolean("available") }
+            assertEquals(MIN_AUTO_SLEEP_LEASE_MS, h.status().getLong("learned_lease_ms"))
+            h.learning.restoredLeaseMs = 25L * MINUTE
+
+            repeat(2) {
+                assertTrue(h.controller.adoptRestoredRecord())
+                assertTrue(h.controller.refresh())
+                h.settle()
+                assertEquals(25L * MINUTE, h.status().getLong("learned_lease_ms"))
+            }
+        } finally { h.closeWithVirtualTime(::runCurrent) }
+        assertFalse(h.controller.adoptRestoredRecord())
+    }
+
+    @Test fun `restored learning is used by the refreshed Home Assistant source set`() = runTest {
+        val h = virtualHarness()
+        try {
+            val request = h.start()
+            h.offer(aggregate(request, 0L, HaPresenceValue.OFF))
+            h.await { h.status().getString("phase") == "live" }
+            assertEquals(MIN_AUTO_SLEEP_LEASE_MS, h.status().getLong("learned_lease_ms"))
+            h.learning.restoredLeaseMs = 25L * MINUTE
+
+            assertTrue(h.controller.adoptRestoredRecord())
+            h.settle()
+            assertEquals(2, h.requests.size)
+            val refreshed = h.requests.last()
+            h.offer(aggregate(refreshed, 1L, HaPresenceValue.OFF))
+            h.settle()
+            assertEquals(25L * MINUTE, h.status().getLong("learned_lease_ms"))
+        } finally { h.closeWithVirtualTime(::runCurrent) }
+    }
+
+    @Test fun `owner touch delay powers screen fully off without presence or HA`() = runTest {
+        val h = virtualHarness(source = "touch")
+        try {
+            assertFalse(h.start().enabled)
+            h.await { h.status().getBoolean("available") }
+            assertEquals("30s", h.controller.activitySnapshot().learnedDelay)
+            h.now.set(29_000L)
+            val firstToken = h.controller.deadlineTokenForTest()
+            h.controller.advanceToForTest(h.now.get())
+            h.await { h.controller.deadlineTokenForTest() > firstToken }
+            assertFalse(h.status().toString(), h.screen.isIntendedOff())
+
+            h.controller.noteTouchForTest(29_000L, null)
+            h.await { h.status().getString("reason") == "touch_activity" }
+            h.now.set(58_999L)
+            val secondToken = h.controller.deadlineTokenForTest()
+            h.controller.advanceToForTest(h.now.get())
+            h.await { h.controller.deadlineTokenForTest() > secondToken }
+            assertFalse(h.status().toString(), h.screen.isIntendedOff())
+            h.now.set(59_000L)
+            h.controller.advanceToForTest(h.now.get())
+            h.await { h.screen.routeSelection().selected == ScreenOff.DAEMON_BLPOWER }
+            assertTrue(h.screen.isIntendedOff())
+            assertEquals(ScreenOff.DAEMON_BLPOWER, h.screen.routeSelection().selected)
+            h.now.set(60_000L)
+            h.wakeTap.fireTap()
+            h.await { !h.screen.isIntendedOff() && h.status().getString("reason") == "touch_activity" }
+            h.now.set(90_000L)
+            h.controller.advanceToForTest(h.now.get())
+            h.await { h.screen.isIntendedOff() }
+        } finally { h.closeWithVirtualTime(::runCurrent) }
+    }
+
+    @Test fun `owner change to touch delay replaces the running deadline`() = runTest {
+        val h = virtualHarness(source = "touch")
+        try {
+            h.start()
+            h.await { h.status().getBoolean("available") }
+            h.now.set(10_000L)
+            h.setTouchDelaySeconds(45)
+            h.await { h.status().getLong("learned_lease_ms") == 45_000L }
+            h.now.set(39_999L)
+            val firstToken = h.controller.deadlineTokenForTest()
+            h.controller.advanceToForTest(h.now.get())
+            h.await { h.controller.deadlineTokenForTest() > firstToken }
+            assertFalse(h.screen.isIntendedOff())
+            h.now.set(54_999L)
+            val secondToken = h.controller.deadlineTokenForTest()
+            h.controller.advanceToForTest(h.now.get())
+            h.await { h.controller.deadlineTokenForTest() > secondToken }
+            assertFalse(h.screen.isIntendedOff())
+            h.now.set(55_000L)
+            h.controller.advanceToForTest(h.now.get())
+            h.await { h.screen.routeSelection().selected == ScreenOff.DAEMON_BLPOWER }
+            val generation = h.screen.currentOffGeneration()
+            h.setTouchDelaySeconds(60)
+            h.await { h.status().getLong("learned_lease_ms") == 60_000L }
+            assertEquals(generation, h.screen.currentOffGeneration())
+            assertTrue(h.screen.isIntendedOff())
+        } finally { h.closeWithVirtualTime(::runCurrent) }
+    }
+
+    @Test fun `unrelated refresh neither postpones touch expiry nor wakes an off screen`() = runTest {
+        val h = virtualHarness(source = "touch")
+        try {
+            h.start()
+            h.await { h.status().getBoolean("available") }
+            h.now.set(10_000L)
+            h.controller.refresh()
+            h.await { h.requests.size == 2 }
+            h.now.set(30_000L)
+            h.controller.advanceToForTest(h.now.get())
+            h.await { h.screen.routeSelection().selected == ScreenOff.DAEMON_BLPOWER }
+            val generation = h.screen.currentOffGeneration()
+            h.now.set(31_000L)
+            h.controller.refresh()
+            h.await { h.requests.size == 3 }
+            assertEquals(generation, h.screen.currentOffGeneration())
+            assertTrue(h.screen.isIntendedOff())
+        } finally { h.closeWithVirtualTime(::runCurrent) }
+    }
+
+    @Test fun `panel source restores touch correction after controller restart`() {
+        val learning = FakeLearning(persistCorrections = true)
+        Harness(source = "panel", learning = learning).use { h ->
+            h.start()
+            h.controller.noteProximityState(false)
+            h.await { h.status().getBoolean("available") }
+            h.now.set(MIN_AUTO_SLEEP_LEASE_MS)
+            h.controller.advanceToForTest(h.now.get())
+            h.await { h.screenChanges.contains(false) }
+            h.now.addAndGet(MINUTE)
+            h.wakeTap.fireTap()
+            h.await { learning.corrections.size == 1 }
+            assertEquals(MIN_AUTO_SLEEP_LEASE_MS + PREMATURE_TOUCH_CORRECTION_MS, learning.corrections.single())
+        }
+        Harness(source = "panel", learning = learning).use { h ->
+            h.start()
+            h.controller.noteProximityState(false)
+            h.await { h.status().getBoolean("available") }
+            assertEquals(learning.corrections.single(), h.status().getLong("learned_lease_ms"))
+            h.now.set(MIN_AUTO_SLEEP_LEASE_MS)
+            h.controller.advanceToForTest(h.now.get())
+            h.controller.noteProximityState(false)
+            h.await { h.controller.feedPositionForTest()?.revision == 3L }
+            assertFalse(h.screen.isIntendedOff())
+            h.now.set(learning.corrections.single())
+            h.controller.advanceToForTest(h.now.get())
+            h.await { h.screen.isIntendedOff() }
+        }
+    }
+
+    @Test fun `twenty count panel presence holds occupied and powers off at reported clear lease`() = runTest {
+        val h = Harness(this, StandardTestDispatcher(testScheduler), source = "panel",
+            drive = { runCurrent() }, trackBacklightPower = true)
+        val calibration = ProximityCalibrationEngine.Calibration(
+            mode = ProximityCalibrationEngine.Mode.RANGED, clearRaw = 220f, nearRaw = 240f,
+        )
+        val detector = ProximityCalibrationEngine(calibration)
+        fun report(result: ProximityCalibrationEngine.Result): ProximityCalibrationEngine.Result {
+            assertTrue(h.controller.noteProximityState(result.near.takeIf { result.presenceReady }))
+            h.settle()
+            return result
+        }
+        fun sample(raw: Float, atMs: Long): ProximityCalibrationEngine.Result {
+            h.now.set(atMs)
+            return report(detector.observe(raw, atMs))
+        }
+        fun settlePresence(raw: Float, near: Boolean): ProximityCalibrationEngine.Result {
+            var result = sample(raw, h.now.get())
+            repeat(32) {
+                if (result.presenceReady && result.near == near) return result
+                result = sample(raw, h.now.get() + 250L)
+            }
+            assertEquals("fresh samples must establish presence", near, result.near)
+            return result
+        }
+        try {
+            assertFalse(h.start().enabled)
+            val initialClear = settlePresence(220f, false)
+            assertEquals(false, initialClear.near)
+            assertEquals(0, initialClear.level)
+            assertTrue(h.status().getBoolean("available"))
+            val leaseMs = h.status().getLong("learned_lease_ms")
+            assertTrue(leaseMs > 0L)
+
+            val occupied = settlePresence(240f, true)
+            assertEquals(true, occupied.near)
+            assertEquals(100, occupied.level)
+            h.await { h.status().getString("reason") == "source_active" }
+            assertEquals("panel", h.status().getString("source"))
+
+            repeat((2 * leaseMs / 250L).toInt()) {
+                assertEquals(true, sample(240f, h.now.get() + 250L).near)
+            }
+            h.controller.advanceToForTest(h.now.get())
+            h.settle()
+            assertFalse(h.screen.isIntendedOff())
+            assertTrue(h.backlightPowered())
+
+            val cleared = settlePresence(220f, false)
+            val clearAtMs = h.now.get()
+            assertEquals(false, cleared.near)
+            assertEquals(0, cleared.level)
+            h.await { h.status().getString("reason") == "source_activity_lease" }
+            assertEquals(leaseMs, h.status().getLong("learned_lease_ms"))
+
+            sample(220f, clearAtMs + leaseMs / 2L)
+            sample(220f, clearAtMs + leaseMs - 1L)
+            h.controller.advanceToForTest(h.now.get())
+            h.settle()
+            assertFalse(h.screen.isIntendedOff())
+            assertTrue(h.backlightPowered())
+
+            h.now.set(clearAtMs + leaseMs)
+            h.controller.advanceToForTest(h.now.get())
+            h.settle()
+            assertEquals(ScreenOff.DAEMON_BLPOWER, h.screen.routeSelection().selected)
+            assertTrue(h.screen.isIntendedOff())
+            assertFalse("the reported expiry must power the panel off", h.backlightPowered())
+        } finally { h.closeWithVirtualTime(::runCurrent) }
+    }
+
+    @Test fun `panel presence cannot wake dark screen but source loss restores owned sleep`() {
+        Harness(source = "panel").use { h ->
+            h.start()
+            h.controller.noteProximityState(false)
+            h.await { h.status().getBoolean("available") }
+            h.now.set(MIN_AUTO_SLEEP_LEASE_MS)
+            h.controller.advanceToForTest(h.now.get())
+            h.await { h.screen.isIntendedOff() }
+            h.controller.noteProximityState(true)
+            h.await { h.status().getString("reason") == "source_active" }
+            assertTrue(h.screen.isIntendedOff())
+            h.controller.noteProximityState(null)
+            h.await { !h.screen.isIntendedOff() }
+            assertFalse(h.status().getBoolean("available"))
+            assertEquals("source_unavailable", h.status().getString("phase"))
+        }
+    }
+
+    @Test fun `panel source loss preserves a manually dark screen`() {
+        Harness(source = "panel").use { h ->
+            h.start()
+            h.controller.noteProximityState(true)
+            h.await { h.status().getBoolean("available") }
+            h.screen.sleep()
+            assertTrue(h.screen.isIntendedOff())
+            h.controller.noteProximityState(null)
+            h.await { h.status().getString("phase") == "source_unavailable" }
+            assertTrue(h.screen.isIntendedOff())
+        }
+    }
+
+    @Test fun `panel source ignores HA aggregates and never requests HA history`() {
+        Harness(source = "panel", history = { _, _ -> error("must not read HA") }).use { h ->
+            val request = h.start()
+            h.controller.noteProximityState(null)
+            h.offer(aggregate(request, 99L, HaPresenceValue.ON))
+            h.await { h.status().getString("phase") == "source_unavailable" }
+            assertFalse(h.status().getBoolean("available"))
+            val history = JSONObject(runBlocking { h.controller.historyJson(6) })
+            assertEquals("panel_proximity", history.getString("source_scope"))
+            assertEquals("local_history_unavailable", history.getString("detail"))
+        }
+    }
+
+    @Test fun `history uses one hour warmup current lease and selected Area sources`() {
+        val requested = CopyOnWriteArrayList<Pair<Long, Long>>()
+        Harness(history = { start, end ->
+            requested += start to end
+            HaPresenceSelectedHistory(
+                setOf(SOURCE), start, end,
+                mapOf(SOURCE to listOf(
+                    HaPresenceTransition(SOURCE, start, HaPresenceValue.OFF),
+                    HaPresenceTransition(SOURCE, start + MINUTE, HaPresenceValue.ON),
+                    HaPresenceTransition(SOURCE, start + 2 * MINUTE, HaPresenceValue.OFF),
+                )),
+                mapOf(SOURCE to "Kitchen motion"),
+            )
+        }).use { h ->
+            h.wallNow.set(8 * 60 * MINUTE)
+            val request = h.start()
+            h.offer(aggregate(request, 0L, HaPresenceValue.OFF))
+            h.await { h.status().getString("phase") == "live" }
+
+            val json = JSONObject(runBlocking { h.controller.historyJson(6) })
+
+            assertTrue(json.getBoolean("available"))
+            assertEquals(2 * 60 * MINUTE, json.getLong("window_start_epoch_ms"))
+            assertEquals(8 * 60 * MINUTE, json.getLong("window_end_epoch_ms"))
+            assertEquals(60 * MINUTE, json.getLong("warmup_ms"))
+            assertEquals(MINUTE, json.getLong("bucket_ms"))
+            assertEquals(MIN_AUTO_SLEEP_LEASE_MS, json.getLong("learned_lease_ms"))
+            assertEquals(listOf(60 * MINUTE to 8 * 60 * MINUTE), requested)
+            assertEquals(1, json.getInt("source_count"))
+            assertFalse(json.has("sources"))
+            assertTrue(json.getJSONArray("segments").length() > 0)
+            assertTrue(json.getJSONArray("segments").length() <= 360)
+            val lane = json.getJSONArray("source_lanes").getJSONObject(0)
+            assertEquals("Kitchen motion", lane.getString("label"))
+            assertTrue(lane.getJSONArray("segments").length() > 0)
+            assertEquals(3, json.getJSONObject("diagnostics").getInt("history_rows"))
+        }
+    }
+
+    @Test fun `identical concurrent history requests share one HA read`() {
+        val entered = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        val calls = AtomicLong()
+        Harness(history = { start, end ->
+            calls.incrementAndGet()
+            entered.complete(Unit)
+            release.await()
+            HaPresenceSelectedHistory(
+                setOf(SOURCE), start, end,
+                mapOf(SOURCE to listOf(HaPresenceTransition(SOURCE, start, HaPresenceValue.OFF))),
+            )
+        }).use { h ->
+            h.wallNow.set(8 * 60 * MINUTE)
+            val request = h.start()
+            h.offer(aggregate(request, 0L, HaPresenceValue.OFF))
+            h.await { h.status().getString("phase") == "live" }
+
+            runBlocking {
+                val first = async(start = CoroutineStart.UNDISPATCHED) { h.controller.historyJson(6) }
+                entered.await()
+                val second = async(start = CoroutineStart.UNDISPATCHED) { h.controller.historyJson(6) }
+                assertEquals(1L, calls.get())
+                release.complete(Unit)
+                assertEquals(first.await(), second.await())
+            }
+            assertEquals(1L, calls.get())
+        }
+    }
+
+    @Test fun `new projection revision cannot join an older same-hours history flight`() {
+        val firstEntered = CompletableDeferred<Unit>()
+        val releaseFirst = CompletableDeferred<Unit>()
+        val calls = AtomicLong()
+        Harness(history = { start, end ->
+            val call = calls.incrementAndGet()
+            if (call == 1L) {
+                firstEntered.complete(Unit)
+                releaseFirst.await()
+            }
+            HaPresenceSelectedHistory(
+                setOf(SOURCE), start, end,
+                mapOf(SOURCE to listOf(HaPresenceTransition(SOURCE, start, HaPresenceValue.OFF))),
+            )
+        }).use { h ->
+            h.wallNow.set(8 * 60 * MINUTE)
+            val request = h.start()
+            h.offer(aggregate(request, 0L, HaPresenceValue.OFF))
+            h.await { h.status().getString("phase") == "live" }
+
+            runBlocking {
+                val first = async(start = CoroutineStart.UNDISPATCHED) { h.controller.historyJson(6) }
+                firstEntered.await()
+                h.offer(aggregate(
+                    request,
+                    1L,
+                    HaPresenceValue.ON,
+                    marker = HaPresenceActivityMarker(1L, SOURCE, h.now.get()),
+                ))
+                h.await { h.status().getString("reason") == "source_active" }
+                val second = async(start = CoroutineStart.UNDISPATCHED) { h.controller.historyJson(6) }
+                assertEquals(1L, calls.get())
+                releaseFirst.complete(Unit)
+                first.await()
+                second.await()
+            }
+            assertEquals(2L, calls.get())
+        }
+    }
+
+    @Test fun `history transport failure returns an unavailable projection`() {
+        Harness(history = { _, _ -> error("offline") }).use { h ->
+            h.wallNow.set(8 * 60 * MINUTE)
+            val request = h.start()
+            h.offer(aggregate(request, 0L, HaPresenceValue.OFF))
+            h.await { h.status().getString("phase") == "live" }
+
+            val json = JSONObject(runBlocking { h.controller.historyJson(6) })
+
+            assertFalse(json.getBoolean("available"))
+            assertEquals("history_unavailable", json.getString("detail"))
+            assertEquals(0, json.getJSONArray("segments").length())
+            assertEquals(0, json.getJSONArray("source_lanes").length())
+        }
+    }
+
+    @Test fun `typed history failure detail survives the replay projection`() {
+        Harness(history = { _, _ -> error("history_parse") }).use { h ->
+            h.wallNow.set(8 * 60 * MINUTE)
+            val request = h.start()
+            h.offer(aggregate(request, 0L, HaPresenceValue.OFF))
+            h.await { h.status().getString("phase") == "live" }
+
+            val json = JSONObject(runBlocking { h.controller.historyJson(6) })
+
+            assertFalse(json.getBoolean("available"))
+            assertEquals("history_parse", json.getString("detail"))
+        }
+    }
+
+    @Test fun `history keeps every selected source and disambiguates duplicate labels`() {
+        val ids = (1..40).mapTo(linkedSetOf()) { "binary_sensor.motion_$it" }
+        Harness(history = { start, end ->
+            HaPresenceSelectedHistory(
+                ids, start, end,
+                ids.associateWith { id -> listOf(HaPresenceTransition(id, start, HaPresenceValue.OFF)) },
+                ids.associateWith { id -> if (id == "binary_sensor.motion_1") id else "Motion" },
+            )
+        }).use { h ->
+            h.wallNow.set(8 * 60 * MINUTE)
+            val request = h.start()
+            h.offer(aggregate(request, 0L, HaPresenceValue.OFF, sources = ids))
+            h.await { h.status().getString("phase") == "live" }
+
+            val lanes = JSONObject(runBlocking { h.controller.historyJson(1) }).getJSONArray("source_lanes")
+
+            assertEquals(40, lanes.length())
+            assertEquals("Activity source", lanes.getJSONObject(0).getString("label"))
+            assertEquals("Motion", lanes.getJSONObject(1).getString("label"))
+            assertEquals("Motion (2)", lanes.getJSONObject(2).getString("label"))
+        }
+    }
+
+    @Test fun `history buckets a well provisioned source set instead of rejecting its count`() {
+        val ids = (1..300).mapTo(linkedSetOf()) { "binary_sensor.motion_$it" }
+        Harness(history = { start, end ->
+            HaPresenceSelectedHistory(
+                ids, start, end,
+                ids.associateWith { id -> listOf(HaPresenceTransition(id, start, HaPresenceValue.OFF)) },
+                ids.associateWith { "Motion" },
+            )
+        }).use { h ->
+            h.wallNow.set(8 * 60 * MINUTE)
+            val request = h.start()
+            h.offer(aggregate(request, 0L, HaPresenceValue.OFF, sources = ids))
+            h.await { h.status().getString("phase") == "live" }
+
+            val json = JSONObject(runBlocking { h.controller.historyJson(48) })
+
+            assertTrue(json.getBoolean("available"))
+            assertEquals(300, json.getJSONArray("source_lanes").length())
+            assertTrue(json.getLong("source_bucket_ms") > MINUTE)
+        }
+    }
+
+    @Test fun `suppressed history lane remains visible but cannot affect replay`() {
+        val excluded = "binary_sensor.excluded"
+        Harness(history = { start, end ->
+            HaPresenceSelectedHistory(
+                sourceIds = setOf(SOURCE),
+                startEpochMs = start,
+                endEpochMs = end,
+                transitions = mapOf(
+                    SOURCE to listOf(HaPresenceTransition(SOURCE, start, HaPresenceValue.OFF)),
+                    excluded to listOf(HaPresenceTransition(excluded, start, HaPresenceValue.ON)),
+                ),
+                sourceLabels = mapOf(SOURCE to "Included", excluded to "Suppressed"),
+                discoveredSourceIds = setOf(SOURCE, excluded),
+                excludedSourceIds = setOf(excluded),
+                areaName = "Office",
+                areaKey = "a".repeat(64),
+                sourceKeys = mapOf(SOURCE to "b".repeat(64), excluded to "c".repeat(64)),
+            )
+        }).use { h ->
+            h.wallNow.set(8 * 60 * MINUTE)
+            val request = h.start()
+            h.offer(aggregate(request, 0L, HaPresenceValue.OFF))
+            h.await { h.status().getString("phase") == "live" }
+
+            val raw = runBlocking { h.controller.historyJson(6) }
+            val json = JSONObject(raw)
+            assertEquals("Office", json.getString("area_name"))
+            assertEquals(1, json.getInt("source_count"))
+            assertEquals(2, json.getInt("discovered_source_count"))
+            val lanes = json.getJSONArray("source_lanes")
+            assertEquals(2, lanes.length())
+            val byLabel = (0 until lanes.length()).associate { index ->
+                lanes.getJSONObject(index).getString("label") to lanes.getJSONObject(index)
+            }
+            assertTrue(byLabel.getValue("Included").getBoolean("included"))
+            assertFalse(byLabel.getValue("Suppressed").getBoolean("included"))
+            assertFalse(raw.contains(excluded))
+            val outputs = json.getJSONArray("segments")
+            assertTrue((0 until outputs.length()).none {
+                outputs.getJSONObject(it).getString("output") == "hold_awake"
+            })
+        }
+    }
+
+    @Test fun discoveryDiagnosticSurvivesControllerAndHttpProjection() = Harness().use { h ->
+        val request = h.start()
+        h.offer(aggregate(
+            request,
+            revision = 0L,
+            state = HaPresenceValue.UNAVAILABLE,
+            phase = HaPresencePhase.DISCOVERY_FAILED,
+            hydrated = false,
+            detail = "registry_transport",
+        ))
+
+        h.await { h.status().getString("phase") == "discovery_failed" }
+        assertEquals("registry_transport", h.status().getString("detail"))
+    }
+
+    @Test fun `a screen a replaced process left asleep stays asleep until presence returns`() =
+        Harness(inheritedDark = true).use { h ->
+            val request = h.start()
+            h.await { h.screen.isIntendedOff() }
+            assertFalse(h.screen.recoverUnexpectedDark())
+            // The stream reports DISABLED before it subscribes; neither transit may release the adopted off.
+            assertEquals(0, h.status().getInt("source_count"))
+            assertTrue(h.offer(aggregate(request, 0L, HaPresenceValue.OFF,
+                phase = HaPresencePhase.DISABLED, hydrated = false)))
+            h.await { h.status().getInt("source_count") == 1 }
+            assertTrue(h.screen.isIntendedOff())
+            assertTrue(h.offer(aggregate(request, 0L, HaPresenceValue.OFF,
+                phase = HaPresencePhase.CONNECTING, hydrated = false)))
+            h.await { h.status().getString("phase") == "connecting" }
+            assertTrue(h.screen.isIntendedOff())
+            assertTrue(h.offer(aggregate(request, 1L, HaPresenceValue.OFF)))
+            h.await { h.status().getString("phase") == "live" }
+            assertTrue(h.screen.isIntendedOff())
+            assertFalse(h.backlightPowered())
+
+            assertTrue(h.offer(aggregate(request, 2L, HaPresenceValue.ON)))
+            h.await { !h.screen.isIntendedOff() }
+            // The intent flips before the daemon powers the backlight, so wait for the power itself.
+            h.await { h.backlightPowered() }
+        }
+
+    @Test fun `a refresh landing after the start is dequeued still adopts the inherited dark`() = runTest {
+        val h = virtualHarness(inheritedDark = true)
+        try {
+            assertTrue(h.controller.start())
+            // The owner has taken the start's configuration; a refresh now makes it stale before handling.
+            h.controller.drainForTest { assertTrue(h.controller.refresh()) }
+            h.awaitRequest(1)
+            assertTrue(h.screen.isIntendedOff())
+            assertFalse(h.screen.recoverUnexpectedDark())
+            assertFalse(h.backlightPowered())
+        } finally { h.closeWithVirtualTime(::runCurrent) }
+    }
+
+    @Test fun `an adoption refused while the touch wake is still attaching is retried before the guard`() = runTest {
+        val h = virtualHarness(inheritedDark = true)
+        try {
+            // Startup holds the main thread, so the first overlay attach is not confirmed in time.
+            h.wakeTap.armSucceeds = false
+            h.start()
+            assertFalse(h.screen.isIntendedOff())
+            assertFalse(h.backlightPowered())
+            h.wakeTap.armSucceeds = true
+            advanceTimeBy(ADOPTION_RETRY_MS)
+            runCurrent()
+            assertTrue(h.screen.isIntendedOff())
+            assertFalse(h.screen.recoverUnexpectedDark())
+            assertFalse(h.backlightPowered())
+        } finally { h.closeWithVirtualTime(::runCurrent) }
+    }
+
+    @Test fun `a retried adoption after presence went live is not woken by the startup lease`() = runTest {
+        val h = virtualHarness(inheritedDark = true)
+        try {
+            h.wakeTap.armSucceeds = false
+            val request = h.start()
+            // Presence reaches LIVE before the retry, so the policy already holds a fresh startup lease.
+            assertTrue(h.offer(aggregate(request, 0L, HaPresenceValue.OFF)))
+            h.await { h.status().getString("phase") == "live" }
+            assertFalse(h.screen.isIntendedOff())
+            h.wakeTap.armSucceeds = true
+            advanceTimeBy(ADOPTION_RETRY_MS)
+            runCurrent()
+            assertTrue(h.screen.isIntendedOff())
+            // The retry is a refresh, so presence resumes at the new configuration epoch.
+            val resumed = h.awaitRequest(2)
+            assertTrue(h.offer(aggregate(resumed, 1L, HaPresenceValue.OFF, manager = 2L)))
+            h.settle()
+            assertTrue(h.screen.isIntendedOff())
+            assertFalse(h.backlightPowered())
+            assertTrue(h.offer(aggregate(resumed, 2L, HaPresenceValue.ON, manager = 2L)))
+            h.await { !h.screen.isIntendedOff() }
+        } finally { h.closeWithVirtualTime(::runCurrent) }
+    }
+
+    @Test fun `an inherited dark screen with no touch wake is left for the never-blank guard`() =
+        Harness(inheritedDark = true, wakeTapAvailable = false).use { h ->
+            h.start()
+            assertFalse(h.screen.isIntendedOff())
+            assertTrue(h.screen.recoverUnexpectedDark())
+            assertTrue(h.backlightPowered())
+        }
+
+    @Test fun `with auto-sleep off an inherited dark screen stays dark for a tap`() =
+        Harness(inheritedDark = true, enabled = false).use { h ->
+            h.start()
+            h.await { h.screen.isIntendedOff() }
+            assertFalse(h.backlightPowered())
+            assertFalse(h.screen.recoverUnexpectedDark())
+            assertTrue(h.wakeTap.armed)
+        }
+
+    @Test fun aggregateFloodIsBoundedAndConvergesToTheLatestState() = Harness().use { h ->
+        val request = h.start()
+        repeat(10_000) { revision ->
+            assertTrue(h.offer(aggregate(request, revision.toLong(), HaPresenceValue.OFF)))
+        }
+        assertTrue(h.offer(aggregate(request, 10_000L, HaPresenceValue.ON,
+            marker = HaPresenceActivityMarker(1L, SOURCE, h.now.get()))))
+
+        h.await { h.status().getString("reason") == "source_active" }
+        assertEquals(1, h.status().getInt("source_count"))
+    }
+
+    @Test fun `status reports the complete automatic source union`() = Harness().use { h ->
+        val request = h.start()
+        val sources = (1..32).mapTo(linkedSetOf()) { "binary_sensor.presence_$it" }
+
+        h.offer(aggregate(request, 1L, HaPresenceValue.OFF, sources = sources))
+
+        h.await { h.status().getString("phase") == "live" }
+        assertEquals(32, h.status().getInt("source_count"))
+    }
+
+    @Test fun staleControllerManagerAndFeedInputsCannotReplaceAcceptedState() = runTest {
+        val h = virtualHarness()
+        val request = h.start()
+        h.offer(aggregate(request, 2L, HaPresenceValue.ON, manager = 4L,
+            marker = HaPresenceActivityMarker(2L, SOURCE, 0L)))
+        h.await { h.status().getString("reason") == "source_active" }
+
+        h.offer(aggregate(request.copy(controllerEpoch = request.controllerEpoch - 1L), 9L, HaPresenceValue.OFF,
+            manager = 9L))
+        h.offer(aggregate(request, 3L, HaPresenceValue.OFF, manager = 3L))
+        h.offer(aggregate(request, 1L, HaPresenceValue.OFF, manager = 4L))
+
+        h.settle()
+        assertEquals("source_active", h.status().getString("reason"))
+        h.closeWithVirtualTime(::runCurrent)
+    }
+
+    @Test fun sameMarkerAcrossManagerRefreshDoesNotReplayActivity() = Harness().use { h ->
+        val first = h.start()
+        val marker = HaPresenceActivityMarker(1L, SOURCE, 0L)
+        h.offer(aggregate(first, 0L, HaPresenceValue.OFF, marker = marker))
+        h.await { h.status().getString("phase") == "live" }
+
+        h.now.set(5 * MINUTE)
+        assertTrue(h.controller.refresh())
+        val second = h.awaitRequest(2)
+        h.offer(aggregate(second, 0L, HaPresenceValue.OFF, manager = 2L, marker = marker))
+        h.now.set(15 * MINUTE)
+        h.controller.advanceToForTest(h.now.get())
+
+        h.await { h.screen.isIntendedOff() }
+    }
+
+    @Test fun advancedFinalOffMarkerDuringDiscoveryExtendsFromItsOwnTime() = runTest {
+        val h = virtualHarness()
+        val first = h.start()
+        h.offer(aggregate(first, 0L, HaPresenceValue.OFF,
+            marker = HaPresenceActivityMarker(1L, SOURCE, 0L)))
+        h.await { h.status().getString("phase") == "live" }
+
+        h.now.set(5 * MINUTE)
+        h.controller.refresh()
+        val second = h.awaitRequest(2)
+        h.now.set(8 * MINUTE)
+        h.offer(aggregate(second, 1L, HaPresenceValue.OFF, manager = 2L,
+            marker = HaPresenceActivityMarker(2L, SOURCE, h.now.get())))
+        h.await { h.status().getString("phase") == "live" }
+
+        h.now.set(15 * MINUTE)
+        h.controller.advanceToForTest(h.now.get())
+        h.settle()
+        assertFalse("advanced marker must retain its full lease", h.screen.isIntendedOff())
+        h.now.set(23 * MINUTE)
+        h.controller.advanceToForTest(h.now.get())
+        h.await { h.screen.isIntendedOff() }
+        h.closeWithVirtualTime(::runCurrent)
+    }
+
+    @Test fun aNewFeedGenerationAcceptsRevisionZero() = Harness().use { h ->
+        val request = h.start()
+        h.offer(aggregate(request, 8L, HaPresenceValue.OFF, feed = 1L))
+        h.await { h.status().getString("phase") == "live" }
+        h.now.set(MINUTE)
+        h.offer(aggregate(request, 0L, HaPresenceValue.ON, feed = 2L,
+            marker = HaPresenceActivityMarker(1L, SOURCE, h.now.get())))
+
+        h.await { h.status().getString("reason") == "source_active" }
+    }
+
+    @Test fun rawTouchBeforeTapCallbackTrainsExactlyOnce() = Harness().use { h ->
+        val epoch = h.sleepAutomatically()
+        h.controller.noteTouchForTest(h.now.get(), epoch.generation)
+        h.wakeTap.fireTap()
+
+        h.await { h.learning.corrections.size == 1 }
+        assertEquals(1, h.learning.corrections.size)
+    }
+
+    /** Control for TapWakeRetryTest: an automatic OFF is retried by its own raw-touch path, not the overlay's. */
+    @Test fun aFailedTapWakeOfAnAutomaticOffIsRetriedByTheNextRawTouch() = Harness(trackBacklightPower = true).use { h ->
+        val epoch = h.sleepAutomatically()
+        h.refuseWakes(true)
+        h.wakeTap.fireTap()
+        assertTrue("the tap's wake failed", h.screen.isIntendedOff())
+
+        h.refuseWakes(false)
+        assertFalse("nothing lit the screen meanwhile", h.backlightPowered())
+        h.controller.noteTouchForTest(h.now.get(), epoch.generation)
+
+        h.await { !h.screen.isIntendedOff() }
+        assertTrue(h.backlightPowered())
+        h.await { h.learning.corrections.size == 1 }
+    }
+
+    @Test fun tapCallbackBeforeQueuedRawTouchTrainsExactlyOnce() = runTest {
+        val h = virtualHarness()
+        val epoch = h.sleepAutomatically()
+        h.wakeTap.fireTap()
+        h.controller.noteTouchForTest(h.now.get(), epoch.generation)
+
+        h.await { h.learning.corrections.size == 1 }
+        h.settle()
+        assertEquals(1, h.learning.corrections.size)
+        h.closeWithVirtualTime(::runCurrent)
+    }
+
+    @Test fun visibleNoOverlayFallbackNeverReportsOrLearnsAnAutomaticSleep() = runTest {
+        val h = virtualHarness(wakeTapAvailable = false)
+        try {
+            val awakeLevel = h.backlight.getBrightness()
+            val request = h.start()
+            h.offer(aggregate(request, 0L, HaPresenceValue.OFF))
+            h.await { h.status().getString("phase") == "live" }
+            h.now.set(15 * MINUTE)
+            h.controller.advanceToForTest(h.now.get())
+            h.settle()
+
+            assertEquals(ScreenOff.BRIGHTNESS_ZERO, h.screen.routeSelection().selected)
+            assertTrue("the fallback remains visible", h.backlight.getBrightness() > 0)
+            assertFalse("a visible fallback must not report screen OFF", h.screenChanges.contains(false))
+
+            h.now.addAndGet(MINUTE)
+            h.controller.noteTouchForTest(h.now.get(), h.screen.currentOffGeneration())
+            h.settle()
+            assertFalse("touch must release the automatic dim", h.screen.isIntendedOff())
+            assertEquals("touch must restore the pre-dim brightness", awakeLevel, h.backlight.getBrightness())
+            assertTrue("touching a visible fallback is not a premature wake", h.learning.corrections.isEmpty())
+        } finally { h.closeWithVirtualTime(::runCurrent) }
+    }
+
+    @Test fun disablingAutoSleepRestoresItsRefusedVisibleDim() = runTest {
+        val h = virtualHarness(wakeTapAvailable = false)
+        try {
+            val awakeLevel = h.backlight.getBrightness()
+            h.prepareAutomaticSleep()
+            assertTrue(h.backlight.getBrightness() in 1 until awakeLevel)
+
+            h.setEnabled(false)
+            h.settle()
+
+            assertFalse("disabling must release the automatic dim", h.screen.isIntendedOff())
+            assertEquals(awakeLevel, h.backlight.getBrightness())
+            assertFalse(h.screenChanges.contains(false))
+            assertTrue(h.learning.corrections.isEmpty())
+        } finally { h.closeWithVirtualTime(::runCurrent) }
+    }
+
+    @Test fun disablingAutoSleepLeavesALaterManualDimAlone() = runTest {
+        val h = virtualHarness(wakeTapAvailable = false)
+        try {
+            h.prepareAutomaticSleep()
+            assertEquals(SleepOutcome.REFUSED, h.screen.sleep())
+            val manualLevel = h.backlight.getBrightness()
+
+            h.setEnabled(false)
+            h.settle()
+
+            assertTrue("manual OFF owns the later dim", h.screen.isIntendedOff())
+            assertEquals(manualLevel, h.backlight.getBrightness())
+            assertFalse(h.screenChanges.contains(false))
+            assertTrue(h.learning.corrections.isEmpty())
+        } finally { h.closeWithVirtualTime(::runCurrent) }
+    }
+
+    @Test fun confirmedAutomaticSleepReportsOffAndLearnsItsPrematureTapWake() = runTest {
+        val h = virtualHarness()
+        try {
+            h.prepareAutomaticSleep()
+            h.settle()
+            assertEquals(listOf(false), h.screenChanges.toList())
+
+            h.now.addAndGet(MINUTE)
+            h.wakeTap.fireTap()
+            h.settle()
+            assertFalse(h.screen.isIntendedOff())
+            assertEquals(1, h.learning.corrections.size)
+        } finally { h.closeWithVirtualTime(::runCurrent) }
+    }
+
+    @Test fun sourceWakeThenTouchNeverManufacturesTapProof() = runTest {
+        val h = virtualHarness()
+        val request = h.prepareAutomaticSleep()
+        h.now.incrementAndGet()
+        h.offer(aggregate(request, 1L, HaPresenceValue.ON,
+            marker = HaPresenceActivityMarker(1L, SOURCE, h.now.get())))
+        h.await { !h.screen.isIntendedOff() }
+
+        h.controller.noteTouchForTest(h.now.incrementAndGet(), null)
+        h.settle()
+        assertTrue(h.learning.corrections.isEmpty())
+        h.closeWithVirtualTime(::runCurrent)
+    }
+
+    @Test fun proximityCannotWakeAutomaticOrManualOffEvenWhenQueuedBeforeOff() = runTest {
+        for (automatic in listOf(false, true)) {
+            val h = Harness(this, StandardTestDispatcher(testScheduler))
+            assertTrue(h.controller.start())
+            runCurrent()
+            val request = h.requests.single()
+            h.offer(aggregate(request, 0L, HaPresenceValue.OFF))
+            runCurrent()
+            if (automatic) {
+                h.now.set(15 * MINUTE)
+                h.controller.advanceToForTest(h.now.get())
+                runCurrent()
+                assertTrue(h.screen.isIntendedOff())
+                assertTrue(h.controller.noteProximityState(true))
+            } else {
+                assertTrue(h.controller.noteProximityState(true))
+                h.screen.sleep()
+            }
+            val generation = h.screen.currentOffGeneration()
+            runCurrent()
+            assertEquals(generation, h.screen.currentOffGeneration())
+            assertTrue(h.learning.corrections.isEmpty())
+            assertFalse(h.learning.events.contains("gap"))
+            h.closeWithVirtualTime { runCurrent() }
+        }
+    }
+
+    @Test fun proximityOnlyExtendsLocalEvidenceWhileScreenIsProvenLit() = runTest {
+        val h = Harness(this, StandardTestDispatcher(testScheduler))
+        assertTrue(h.controller.start())
+        runCurrent()
+        val request = h.requests.single()
+        h.offer(aggregate(request, 0L, HaPresenceValue.OFF,
+            marker = HaPresenceActivityMarker(1L, SOURCE, h.now.get())))
+        runCurrent()
+        h.now.set(MINUTE)
+        h.backlight.level = 0
+        assertTrue(h.controller.noteProximityState(true))
+        runCurrent()
+        assertFalse(h.learning.events.contains("gap"))
+        assertTrue(h.controller.noteProximityState(false))
+        runCurrent()
+        h.backlight.level = 160
+        assertTrue(h.controller.noteProximityState(true))
+        runCurrent()
+        assertTrue(h.learning.events.contains("gap"))
+        assertFalse(h.screen.isIntendedOff())
+        h.closeWithVirtualTime { runCurrent() }
+    }
+
+    @Test fun genericScreenWakeThenTouchNeverManufacturesTapProof() = runTest {
+        val h = virtualHarness()
+        h.prepareAutomaticSleep()
+        h.screen.wake()
+        h.await { !h.screen.isIntendedOff() }
+
+        h.controller.noteTouchForTest(h.now.incrementAndGet(), null)
+        h.settle()
+        assertTrue(h.learning.corrections.isEmpty())
+        h.closeWithVirtualTime(::runCurrent)
+    }
+
+    @Test fun reconnectWakeThenTouchNeverManufacturesTapProof() = runTest {
+        val h = virtualHarness()
+        val request = h.prepareAutomaticSleep()
+        h.offer(aggregate(request, 1L, HaPresenceValue.OFF,
+            phase = HaPresencePhase.RECONNECTING, hydrated = false))
+        advanceTimeBy(PRESENCE_GAP_GRACE_MS)
+        h.await { !h.screen.isIntendedOff() }
+
+        h.controller.noteTouchForTest(h.now.incrementAndGet(), null)
+        h.settle()
+        assertTrue(h.learning.corrections.isEmpty())
+        h.closeWithVirtualTime(::runCurrent)
+    }
+
+    // GH25b: a connection drop or a route change is not a presence change. PaneldService refreshes the
+    // controller when the route epoch moves (refresh(), then the current proximity reading in panel mode),
+    // and the presence manager answers a refreshed request with AUTHENTICATING, CONNECTING, then a new feed.
+
+    @Test fun `a presence socket drop leaves an auto-slept screen off and does not restart its lease`() = runTest {
+        val h = virtualHarness()
+        val request = h.start()
+        h.offer(aggregate(request, 0L, HaPresenceValue.OFF))
+        h.await { h.status().getString("phase") == "live" }
+        elapse(h, 10 * MINUTE)
+        h.await { h.screen.isIntendedOff() }
+        val off = h.screen.currentOffGeneration()
+
+        elapse(h, 12 * MINUTE)
+        h.offer(aggregate(request, 1L, HaPresenceValue.OFF, phase = HaPresencePhase.RECONNECTING, hydrated = false))
+        h.settle()
+        assertTrue("a dropped presence socket must not wake the screen", h.screen.isIntendedOff())
+        elapse(h, 12 * MINUTE + 20_000L)
+        h.offer(aggregate(request, 2L, HaPresenceValue.OFF))
+        h.await { h.status().getString("phase") == "live" }
+        elapse(h, 30 * MINUTE)
+        assertTrue("the reconnected feed must not grant a new lease", h.screen.isIntendedOff())
+        assertEquals(off, h.screen.currentOffGeneration())
+        h.closeWithVirtualTime(::runCurrent)
+    }
+
+    @Test fun `a presence socket drop during a lease keeps its deadline`() = runTest {
+        val h = virtualHarness()
+        val request = h.start()
+        h.offer(aggregate(request, 0L, HaPresenceValue.OFF))
+        h.await { h.status().getString("phase") == "live" }
+        elapse(h, 4 * MINUTE)
+        h.offer(aggregate(request, 1L, HaPresenceValue.OFF, phase = HaPresencePhase.RECONNECTING, hydrated = false))
+        elapse(h, 5 * MINUTE)
+        h.offer(aggregate(request, 0L, HaPresenceValue.OFF, feed = 2L))
+        h.await { h.status().getString("phase") == "live" }
+
+        elapse(h, 10 * MINUTE - 1L)
+        assertFalse(h.screen.isIntendedOff())
+        elapse(h, 10 * MINUTE)
+        h.await { h.screen.isIntendedOff() }
+        h.closeWithVirtualTime(::runCurrent)
+    }
+
+    @Test fun `a route change leaves an auto-slept screen off and does not restart its lease`() = runTest {
+        val h = virtualHarness()
+        val first = h.start()
+        h.offer(aggregate(first, 0L, HaPresenceValue.OFF))
+        h.await { h.status().getString("phase") == "live" }
+        elapse(h, 10 * MINUTE)
+        h.await { h.screen.isIntendedOff() }
+        val off = h.screen.currentOffGeneration()
+
+        elapse(h, 12 * MINUTE)
+        assertTrue(h.controller.refresh())
+        val second = h.awaitRequest(2)
+        h.offer(aggregate(second, 0L, HaPresenceValue.UNAVAILABLE, manager = 2L, feed = -1L,
+            phase = HaPresencePhase.AUTHENTICATING, hydrated = false, sources = emptySet()))
+        h.settle()
+        assertTrue("a route change must not wake the screen", h.screen.isIntendedOff())
+        h.offer(aggregate(second, 0L, HaPresenceValue.OFF, manager = 2L, feed = -1L,
+            phase = HaPresencePhase.CONNECTING, hydrated = false))
+        h.settle()
+        assertTrue(h.screen.isIntendedOff())
+        elapse(h, 12 * MINUTE + 20_000L)
+        h.offer(aggregate(second, 0L, HaPresenceValue.OFF, manager = 2L, feed = 2L))
+        h.await { h.status().getString("phase") == "live" }
+        elapse(h, 30 * MINUTE)
+        assertTrue("the new route's feed must not grant a new lease", h.screen.isIntendedOff())
+        assertEquals(off, h.screen.currentOffGeneration())
+        h.closeWithVirtualTime(::runCurrent)
+    }
+
+    @Test fun `a route change during a lease keeps its deadline`() = runTest {
+        val h = virtualHarness()
+        val first = h.start()
+        h.offer(aggregate(first, 0L, HaPresenceValue.OFF))
+        h.await { h.status().getString("phase") == "live" }
+        elapse(h, 4 * MINUTE)
+        assertTrue(h.controller.refresh())
+        val second = h.awaitRequest(2)
+        h.offer(aggregate(second, 0L, HaPresenceValue.UNAVAILABLE, manager = 2L, feed = -1L,
+            phase = HaPresencePhase.AUTHENTICATING, hydrated = false, sources = emptySet()))
+        elapse(h, 5 * MINUTE)
+        h.offer(aggregate(second, 0L, HaPresenceValue.OFF, manager = 2L, feed = 2L))
+        h.await { h.status().getString("phase") == "live" }
+
+        elapse(h, 10 * MINUTE - 1L)
+        assertFalse(h.screen.isIntendedOff())
+        elapse(h, 10 * MINUTE)
+        h.await { h.screen.isIntendedOff() }
+        h.closeWithVirtualTime(::runCurrent)
+    }
+
+    @Test fun `in panel mode a route change and a presence socket drop leave an auto-slept screen off`() = runTest {
+        val h = virtualHarness(source = "panel")
+        h.start()
+        assertTrue(h.controller.noteProximityState(false))
+        h.await { h.status().getBoolean("available") }
+        elapse(h, 10 * MINUTE)
+        h.await { h.screen.isIntendedOff() }
+        val off = h.screen.currentOffGeneration()
+
+        elapse(h, 12 * MINUTE)
+        assertTrue(h.controller.refresh())
+        assertTrue(h.controller.noteProximityState(false))
+        val second = h.awaitRequest(2)
+        h.offer(aggregate(second, 1L, HaPresenceValue.OFF, manager = 2L,
+            phase = HaPresencePhase.RECONNECTING, hydrated = false))
+        h.settle()
+        assertTrue("panel mode must ignore the Home Assistant connection", h.screen.isIntendedOff())
+        assertEquals(off, h.screen.currentOffGeneration())
+        h.closeWithVirtualTime(::runCurrent)
+    }
+
+    @Test fun `in panel mode a route change during a lease keeps its deadline`() = runTest {
+        val h = virtualHarness(source = "panel")
+        h.start()
+        assertTrue(h.controller.noteProximityState(false))
+        h.await { h.status().getBoolean("available") }
+        elapse(h, 4 * MINUTE)
+        assertTrue(h.controller.refresh())
+        assertTrue(h.controller.noteProximityState(false))
+        h.settle()
+
+        elapse(h, 10 * MINUTE - 1L)
+        assertFalse(h.screen.isIntendedOff())
+        elapse(h, 10 * MINUTE)
+        h.await { h.screen.isIntendedOff() }
+        h.closeWithVirtualTime(::runCurrent)
+    }
+
+    @Test fun `a presence gap past its grace wakes the screen for one lease that the returning feed keeps`() = runTest {
+        val h = virtualHarness()
+        val request = h.start()
+        h.offer(aggregate(request, 0L, HaPresenceValue.OFF))
+        h.await { h.status().getString("phase") == "live" }
+        elapse(h, 10 * MINUTE)
+        h.await { h.screen.isIntendedOff() }
+
+        h.offer(aggregate(request, 1L, HaPresenceValue.OFF, phase = HaPresencePhase.RECONNECTING, hydrated = false))
+        elapse(h, 10 * MINUTE + PRESENCE_GAP_GRACE_MS - 1L)
+        assertTrue("a gap shorter than the grace holds the screen", h.screen.isIntendedOff())
+        elapse(h, 10 * MINUTE + PRESENCE_GAP_GRACE_MS)
+        h.await { !h.screen.isIntendedOff() }
+        elapse(h, h.now.get() + MINUTE)
+
+        val wokenAt = 10 * MINUTE + PRESENCE_GAP_GRACE_MS
+        h.offer(aggregate(request, 0L, HaPresenceValue.OFF, feed = 2L))
+        h.await { h.status().getString("phase") == "live" }
+        assertEquals("source_loss_wake", h.status().getString("reason"))
+        elapse(h, wokenAt + 10 * MINUTE - 1L)
+        assertFalse(h.screen.isIntendedOff())
+        elapse(h, wokenAt + 10 * MINUTE)
+        h.await { h.screen.isIntendedOff() }
+        h.closeWithVirtualTime(::runCurrent)
+    }
+
+    @Test fun `another Area or another Home Assistant re-evaluates and wakes an auto-slept screen`() = runTest {
+        val h = virtualHarness()
+        var request = h.start()
+        var manager = 1L
+        fun sleepOnLiveFeed(sources: Set<String>) {
+            h.offer(aggregate(request, 0L, HaPresenceValue.OFF, manager = manager, feed = manager, sources = sources))
+            h.await { h.status().getString("phase") == "live" }
+            elapse(h, h.now.get() + 10 * MINUTE)
+            h.await { h.screen.isIntendedOff() }
+        }
+        sleepOnLiveFeed(setOf(SOURCE))
+        listOf<() -> Unit>({ h.moveTo(area = "Kitchen") }, { h.moveTo(url = "https://other-ha") }).forEach { move ->
+            move()
+            manager++
+            request = h.awaitRequest(manager.toInt())
+            h.offer(aggregate(request, 0L, HaPresenceValue.UNAVAILABLE, manager = manager, feed = -1L,
+                phase = HaPresencePhase.AUTHENTICATING, hydrated = false, sources = emptySet()))
+            h.await { !h.screen.isIntendedOff() }
+            sleepOnLiveFeed(setOf(OTHER_SOURCE))
+        }
+        assertEquals("Kitchen", h.requests.last().preferredAreaName)
+        h.closeWithVirtualTime(::runCurrent)
+    }
+
+    @Test fun `a route change that finds other sources in the Area re-evaluates and wakes an auto-slept screen`() =
+        runTest {
+            val h = virtualHarness()
+            val first = h.start()
+            h.offer(aggregate(first, 0L, HaPresenceValue.OFF))
+            h.await { h.status().getString("phase") == "live" }
+            elapse(h, 10 * MINUTE)
+            h.await { h.screen.isIntendedOff() }
+
+            assertTrue(h.controller.refresh())
+            val second = h.awaitRequest(2)
+            h.offer(aggregate(second, 0L, HaPresenceValue.UNAVAILABLE, manager = 2L, feed = -1L,
+                phase = HaPresencePhase.AUTHENTICATING, hydrated = false, sources = emptySet()))
+            h.offer(aggregate(second, 0L, HaPresenceValue.OFF, manager = 2L, feed = 2L,
+                sources = setOf(SOURCE, OTHER_SOURCE)))
+            h.await { !h.screen.isIntendedOff() }
+            assertEquals("source_activity_lease", h.status().getString("reason"))
+            h.closeWithVirtualTime(::runCurrent)
+        }
+
+    @Test fun `a discovery that cannot reach Home Assistant after a route change is held like the drop`() = runTest {
+        val h = virtualHarness()
+        val request = h.prepareAutomaticSleep()
+        assertTrue(h.controller.refresh())
+        val second = h.awaitRequest(2)
+        h.offer(aggregate(second, 0L, HaPresenceValue.UNAVAILABLE, manager = 2L, feed = -1L,
+            phase = HaPresencePhase.DISCOVERY_FAILED, detail = "registry_transport", hydrated = false,
+            sources = emptySet()))
+        h.settle()
+        assertTrue(h.screen.isIntendedOff())
+        assertEquals(request.preferredAreaName, second.preferredAreaName)
+        h.closeWithVirtualTime(::runCurrent)
+    }
+
+    @Test fun `a resolved presence outcome wakes an auto-slept screen without waiting for the grace`() {
+        listOf(
+            HaPresencePhase.AUTH_FAILED to "",
+            HaPresencePhase.NO_INCLUDED_SOURCES to "",
+            HaPresencePhase.NO_CREDIBLE_SOURCES to "no_device_source",
+            HaPresencePhase.DISCOVERY_FAILED to "registry_projection",
+            HaPresencePhase.NO_AREA to "no_area",
+            HaPresencePhase.STOPPED to "",
+            HaPresencePhase.DISABLED to "",
+        ).forEach { (phase, detail) ->
+            runTest {
+                val h = virtualHarness()
+                val request = h.prepareAutomaticSleep()
+                h.offer(aggregate(request, 1L, HaPresenceValue.UNAVAILABLE, manager = 2L, phase = phase,
+                    detail = detail, hydrated = false, sources = emptySet()))
+                h.settle()
+                assertFalse("$phase must not be held", h.screen.isIntendedOff())
+                h.closeWithVirtualTime(::runCurrent)
+            }
+        }
+    }
+
+    @Test fun `a held gap ends when auto-sleep moves to the panel sensor`() = runTest {
+        val h = virtualHarness()
+        val request = h.start()
+        h.offer(aggregate(request, 0L, HaPresenceValue.OFF))
+        h.await { h.status().getString("phase") == "live" }
+        h.offer(aggregate(request, 1L, HaPresenceValue.OFF, phase = HaPresencePhase.RECONNECTING, hydrated = false))
+        h.settle()
+
+        h.sourceSetting.set("panel")
+        assertTrue(h.controller.refresh())
+        assertTrue(h.controller.noteProximityState(false))
+        h.await { h.status().getString("source") == "panel" && h.status().getBoolean("available") }
+        elapse(h, 10 * MINUTE)
+        h.await { h.screen.isIntendedOff() }
+        val off = h.screen.currentOffGeneration()
+        elapse(h, 10 * MINUTE + PRESENCE_GAP_GRACE_MS + MINUTE)
+        assertTrue("the Home Assistant gap must not reach the panel policy", h.screen.isIntendedOff())
+        assertEquals(off, h.screen.currentOffGeneration())
+        h.closeWithVirtualTime(::runCurrent)
+    }
+
+    @Test fun staleDeadlineCannotActuateAcrossRefresh() = runTest {
+        val h = Harness(this, StandardTestDispatcher(testScheduler))
+        assertTrue(h.controller.start())
+        runCurrent()
+        val first = h.requests.single()
+        h.offer(aggregate(first, 0L, HaPresenceValue.OFF))
+        runCurrent()
+        assertEquals("live", h.status().getString("phase"))
+        val staleToken = h.controller.deadlineTokenForTest()
+
+        h.now.set(5 * MINUTE)
+        h.controller.refresh()
+        runCurrent()
+        val second = h.requests[1]
+        h.offer(aggregate(second, 1L, HaPresenceValue.OFF, manager = 2L))
+        runCurrent()
+        assertEquals(1L, h.controller.feedPositionForTest()?.revision)
+        assertNotEquals(staleToken, h.controller.deadlineTokenForTest())
+        h.now.set(10 * MINUTE)
+        h.controller.advanceToForTest(10 * MINUTE, staleToken)
+        runCurrent()
+
+        assertFalse(h.screen.isIntendedOff())
+        h.closeWithVirtualTime(::runCurrent)
+    }
+
+    @Test fun disabledConfigurationOwnsNoPeriodicRefresh() = runTest {
+        val h = virtualHarness(enabled = false)
+        h.start()
+        advanceTimeBy(2 * DAY) // past the 24 h rediscovery interval an enabled controller schedules
+        h.settle()
+        assertEquals(1, h.requests.size)
+        assertFalse(h.requests.single().enabled)
+        assertEquals(0L, h.managerRefreshes.get())
+        h.closeWithVirtualTime(::runCurrent)
+    }
+
+    @Test fun enabledControllerRediscoveryRunsExactlyOncePerDayAndReschedules() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val h = Harness(this, dispatcher)
+        assertTrue(h.controller.start())
+        runCurrent()
+
+        advanceTimeBy(DAY - 1L)
+        runCurrent()
+        assertEquals(0L, h.managerRefreshes.get())
+
+        advanceTimeBy(1L)
+        runCurrent()
+        assertEquals(1L, h.managerRefreshes.get())
+        runCurrent()
+        assertEquals("the first deadline must not duplicate refresh", 1L, h.managerRefreshes.get())
+
+        advanceTimeBy(DAY)
+        runCurrent()
+        assertEquals("a completed refresh must schedule exactly one successor", 2L, h.managerRefreshes.get())
+        h.closeWithVirtualTime(::runCurrent)
+    }
+
+    @Test fun disablingCancelsPendingDailyRediscovery() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val h = Harness(this, dispatcher)
+        assertTrue(h.controller.start())
+        runCurrent()
+
+        advanceTimeBy(DAY / 2L)
+        h.setEnabled(false)
+        runCurrent()
+        advanceTimeBy(DAY * 2L)
+        runCurrent()
+
+        assertEquals(0L, h.managerRefreshes.get())
+        assertFalse(h.requests.last().enabled)
+        h.closeWithVirtualTime(::runCurrent)
+    }
+
+    @Test fun closeCancelsPendingDailyRediscovery() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val h = Harness(this, dispatcher)
+        assertTrue(h.controller.start())
+        runCurrent()
+
+        h.closeWithVirtualTime(::runCurrent)
+        advanceTimeBy(DAY * 2L)
+        runCurrent()
+
+        assertEquals(0L, h.managerRefreshes.get())
+    }
+
+    @Test fun disablingWakesTheExactAutomaticOffEpoch() = Harness().use { h ->
+        h.prepareAutomaticSleep()
+        h.setEnabled(false)
+
+        h.await { !h.screen.isIntendedOff() }
+        assertFalse(h.awaitRequest(2).enabled)
+    }
+
+    @Test fun closeRejectsNewAggregatesAfterDrainingAndFlushing() {
+        val h = Harness()
+        val request = h.start()
+        assertTrue(h.offer(aggregate(request, 0L, HaPresenceValue.OFF)))
+
+        assertTrue(h.controller.closeAndJoin(2_000L))
+
+        assertTrue(h.managerClosed.get())
+        assertTrue(h.learning.flushed.get())
+        assertFalse(h.offer(aggregate(request, 1L, HaPresenceValue.ON)))
+        h.scope.coroutineContext[kotlinx.coroutines.Job]?.cancel()
+    }
+
+    @Test fun closeDrainsAdmittedEvidenceBeforeFlushWithoutActuating() = runTest {
+        val h = Harness(this, StandardTestDispatcher(testScheduler))
+        assertTrue(h.controller.start())
+        runCurrent()
+        val request = h.requests.single()
+        h.offer(aggregate(request, 0L, HaPresenceValue.OFF))
+        runCurrent()
+        h.now.set(15 * MINUTE)
+        h.controller.advanceToForTest(h.now.get())
+        runCurrent()
+        assertTrue(h.screen.isIntendedOff())
+        val ownedGeneration = h.screen.currentOffGeneration()
+        h.now.incrementAndGet()
+        assertTrue(h.offer(aggregate(request, 1L, HaPresenceValue.OFF,
+            marker = HaPresenceActivityMarker(1L, SOURCE, h.now.get()))))
+        assertTrue(h.controller.noteTouchForTest(h.now.get(), null))
+
+        val closeResult = AtomicBoolean()
+        val closer = Thread { closeResult.set(h.controller.closeAndJoin(2_000L)) }.apply { start() }
+        while (!h.managerClosed.get()) Thread.yield()
+        runCurrent()
+        closer.join(2_000L)
+
+        assertTrue(closeResult.get())
+        assertEquals(ownedGeneration, h.screen.currentOffGeneration())
+        assertTrue("admitted evidence must precede terminal flush: ${h.learning.events}",
+            h.learning.events.indexOf("gap") in 0 until h.learning.events.indexOf("flush"))
+    }
+
+    @Test fun configureRaceCannotReopenTerminalAdmission() {
+        val h = Harness()
+        h.start()
+        val running = AtomicBoolean(true)
+        val refresher = Thread {
+            while (running.get()) h.controller.refresh()
+        }.apply { start() }
+
+        assertTrue(h.controller.closeAndJoin(2_000L))
+        running.set(false)
+        refresher.join(1_000L)
+        val settledRequests = h.requests.size
+        repeat(100) { assertFalse(h.controller.refresh()) }
+        assertEquals(settledRequests, h.requests.size)
+        assertFalse(h.offer(HaPresenceAggregate()))
+        h.scope.coroutineContext[kotlinx.coroutines.Job]?.cancel()
+    }
+
+    @Test fun `no presence device in Home Assistant falls back to the touch delay`() {
+        listOf(
+            HaPresencePhase.NO_AREA to "no_area",
+            HaPresencePhase.NO_CREDIBLE_SOURCES to "no_device_source",
+            HaPresencePhase.NO_INCLUDED_SOURCES to "",
+        ).forEach { (phase, detail) ->
+            runTest {
+                val failOffs = AtomicLong()
+                val h = virtualHarness(onNoArea = { failOffs.incrementAndGet() })
+                val request = h.prepareAutomaticSleep()
+                h.offer(aggregate(request, 1L, HaPresenceValue.UNAVAILABLE, manager = 2L, phase = phase,
+                    detail = detail, hydrated = false, sources = emptySet()))
+                h.settle()
+                assertFalse("$phase wakes the screen it slept", h.screen.isIntendedOff())
+                val status = h.status()
+                assertEquals(phase.name.lowercase(), status.getString("phase"))
+                assertEquals("no_presence_device", status.getString("reason"))
+                assertTrue(status.toString(), status.getBoolean("available"))
+                assertEquals("auto-sleep stays on", 0L, failOffs.get())
+
+                val start = h.now.get()
+                elapse(h, start + 29_000L)
+                assertFalse("$phase sleeps after the touch delay, not before", h.screen.isIntendedOff())
+                elapse(h, start + 30_000L)
+                assertTrue("$phase sleeps after the touch delay", h.screen.isIntendedOff())
+
+                // A device appearing in Home Assistant ends the fallback.
+                h.offer(aggregate(request, 2L, HaPresenceValue.ON, manager = 3L, feed = 2L))
+                h.await { h.status().getString("phase") == "live" && h.status().getString("reason") != "no_presence_device" }
+                h.closeWithVirtualTime(::runCurrent)
+            }
+        }
+    }
+
+    @Test fun `a transient Home Assistant failure does not fall back to the touch delay`() = runTest {
+        val h = virtualHarness()
+        val request = h.prepareAutomaticSleep()
+        h.offer(aggregate(request, 1L, HaPresenceValue.UNAVAILABLE, manager = 2L, phase = HaPresencePhase.AUTH_FAILED,
+            hydrated = false, sources = emptySet()))
+        h.settle()
+        assertFalse(h.screen.isIntendedOff())
+        elapse(h, h.now.get() + 60_000L)
+        assertFalse("an outage pauses auto-sleep", h.screen.isIntendedOff())
+        assertEquals("auth_failed", h.status().getString("phase"))
+        h.closeWithVirtualTime(::runCurrent)
+    }
+
+    /** Moves the panel clock and the virtual scheduler together, so a scheduled deadline fires on its own. */
+    private fun TestScope.elapse(h: Harness, toMs: Long) {
+        val step = toMs - h.now.get()
+        require(step >= 0L)
+        h.now.set(toMs)
+        advanceTimeBy(step)
+        runCurrent()
+    }
+
+    private fun TestScope.virtualHarness(
+        enabled: Boolean = true,
+        onNoArea: (Long) -> Unit = {},
+        source: String = "home_assistant",
+        inheritedDark: Boolean = false,
+        wakeTapAvailable: Boolean = true,
+    ) = Harness(this, StandardTestDispatcher(testScheduler), enabled = enabled, source = source,
+        onNoArea = onNoArea, drive = { runCurrent() }, inheritedDark = inheritedDark,
+        wakeTapAvailable = wakeTapAvailable)
+
+    private class Harness(
+        scopeOverride: CoroutineScope? = null,
+        workerDispatcher: CoroutineDispatcher = Dispatchers.Default,
+        enabled: Boolean = true,
+        source: String = "home_assistant",
+        val learning: FakeLearning = FakeLearning(),
+        wakeTapAvailable: Boolean = true,
+        history: suspend (Long, Long) -> HaPresenceSelectedHistory = { _, _ ->
+            error("history unavailable")
+        },
+        onNoArea: (Long) -> Unit = {},
+        private val drive: (() -> Unit)? = null,
+        /** The backlight a replaced process left powered off; bl_power then follows the actuator. */
+        inheritedDark: Boolean = false,
+        trackBacklightPower: Boolean = inheritedDark,
+    ) : AutoCloseable {
+        val now = AtomicLong()
+        val wallNow = AtomicLong()
+        val scope = scopeOverride ?: CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val wakeTap = FakeWakeTap(canArm = wakeTapAvailable)
+        val backlight = FakeBacklight()
+        private val daemonReplies = java.util.concurrent.ConcurrentHashMap(
+            mapOf("SCREEN OFF" to "OK", "SCREEN ON" to "OK", "BLPOWER" to if (inheritedDark) "4" else "0"),
+        )
+        val screen = ScreenController(
+            backlight, FakeScreenPower(), FakeRootShell(),
+            FakeDaemon(daemonReplies, onSend = { command ->
+                if (trackBacklightPower) when (command) {
+                    "SCREEN OFF" -> daemonReplies["BLPOWER"] = "4"
+                    "SCREEN ON" -> if (daemonReplies["SCREEN ON"] == "OK") daemonReplies["BLPOWER"] = "0"
+                }
+            }),
+            wakeTap, ScreenOff.DAEMON_BLPOWER,
+        )
+        fun backlightPowered() = daemonReplies["BLPOWER"] == "0"
+        /** While refused, no wake lights the backlight: the helper says no and bl_power stays off. */
+        fun refuseWakes(refuse: Boolean) { daemonReplies["SCREEN ON"] = if (refuse) "ERR" else "OK" }
+        val requests = CopyOnWriteArrayList<HaPresenceRequest>()
+        val screenChanges = CopyOnWriteArrayList<Boolean>()
+        val managerClosed = AtomicBoolean()
+        val managerRefreshes = AtomicLong()
+        private val enabledState = AtomicBoolean(enabled)
+        private val touchDelaySeconds = java.util.concurrent.atomic.AtomicInteger(30)
+        val sourceSetting = java.util.concurrent.atomic.AtomicReference(source)
+        private val haUrl = java.util.concurrent.atomic.AtomicReference("https://ha")
+        private val haArea = java.util.concurrent.atomic.AtomicReference("")
+        private lateinit var aggregateOffer: (HaPresenceAggregate) -> Boolean
+        val controller = AutoSleepController(
+            scope = scope,
+            screen = screen,
+            configuration = { AutoSleepRuntimeConfig(enabledState.get(), haUrl.get(), haArea.get(), source = sourceSetting.get(),
+                touchDelaySeconds = touchDelaySeconds.get()) },
+            learning = learning,
+            onNoArea = onNoArea,
+            onScreenChanged = screenChanges::add,
+            elapsedRealtime = now::get,
+            epochMillis = wallNow::get,
+            workerDispatcher = workerDispatcher,
+            sourceManagerFactory = { offer ->
+                aggregateOffer = offer
+                AutoSleepManagerHandle(
+                    configure = requests::add,
+                    close = { managerClosed.set(true) },
+                    refresh = { managerRefreshes.incrementAndGet() },
+                    history = history,
+                )
+            },
+        )
+
+        init {
+            screen.onWakeCompleted = controller::noteScreenWoken
+            screen.onWakeByTap = { it?.let(controller::noteTapWake) }
+        }
+
+        fun start(): HaPresenceRequest {
+            assertTrue(controller.start())
+            return awaitRequest(1)
+        }
+
+        fun prepareAutomaticSleep(): HaPresenceRequest {
+            val request = start()
+            offer(aggregate(request, 0L, HaPresenceValue.OFF))
+            await { status().getString("phase") == "live" }
+            now.set(15 * MINUTE)
+            controller.advanceToForTest(now.get())
+            await { screen.isIntendedOff() }
+            return request
+        }
+
+        fun sleepAutomatically(): AutomaticOffEpoch {
+            prepareAutomaticSleep()
+            return AutomaticOffEpoch(checkNotNull(screen.currentOffGeneration()))
+        }
+
+        fun offer(value: HaPresenceAggregate): Boolean = aggregateOffer(value)
+        fun status() = JSONObject(controller.statusJson())
+        fun setEnabled(enabled: Boolean) {
+            enabledState.set(enabled)
+            controller.refresh()
+        }
+
+        fun setTouchDelaySeconds(seconds: Int) {
+            touchDelaySeconds.set(seconds)
+            controller.refresh()
+        }
+
+        /** A real change of where presence comes from: another Home Assistant or another Area. */
+        fun moveTo(url: String = haUrl.get(), area: String = haArea.get()) {
+            haUrl.set(url)
+            haArea.set(area)
+            controller.refresh()
+        }
+
+        fun awaitRequest(count: Int): HaPresenceRequest {
+            await { requests.size >= count }
+            return requests[count - 1]
+        }
+
+        /** Runs everything queued on the virtual scheduler; the settle point before a negative assertion. */
+        fun settle() = checkNotNull(drive) { "settle() needs a virtual-time harness" }()
+
+        fun await(condition: () -> Boolean) {
+            drive?.let {
+                it()
+                check(condition()) { "condition did not settle; status=${controller.statusJson()}" }
+                return
+            }
+            val deadline = System.nanoTime() + 2_000_000_000L
+            while (!condition()) {
+                if (System.nanoTime() >= deadline) error("condition did not settle; status=${controller.statusJson()}")
+                Thread.sleep(2L)
+            }
+        }
+
+        fun closeWithVirtualTime(runOwner: () -> Unit) {
+            val closeResult = AtomicBoolean()
+            val closer = Thread { closeResult.set(controller.closeAndJoin(2_000L)) }.apply { start() }
+            val deadline = System.nanoTime() + 2_000_000_000L
+            while (closer.isAlive && System.nanoTime() < deadline) {
+                runOwner()
+                Thread.yield()
+            }
+            closer.join(2_000L)
+            assertTrue(closeResult.get())
+        }
+
+        override fun close() {
+            controller.closeAndJoin(2_000L)
+            scope.coroutineContext[kotlinx.coroutines.Job]?.cancel()
+        }
+    }
+
+    private class FakeLearning(private val persistCorrections: Boolean = false) : AutoSleepLearning {
+        private var savedLeaseMs = MIN_AUTO_SLEEP_LEASE_MS
+        var restoredLeaseMs: Long? = null
+        val corrections = CopyOnWriteArrayList<Long>()
+        val events = CopyOnWriteArrayList<String>()
+        val flushed = AtomicBoolean()
+        override fun learnedLease(partition: String, baseLeaseMs: Long) =
+            AutoSleepLearnedLease(baseLeaseMs.coerceAtLeast(savedLeaseMs), 0, 0, savedLeaseMs)
+        override fun recordGap(partition: String, evidence: AutoSleepLocalEvidence, gapMs: Long) { events += "gap" }
+        override fun recordCorrection(partition: String, floorMs: Long) {
+            corrections += floorMs
+            if (persistCorrections) savedLeaseMs = floorMs
+            events += "correction"
+        }
+        override fun flush() { events += "flush"; flushed.set(true) }
+        override fun adoptRestoredRecord() {
+            restoredLeaseMs?.let { savedLeaseMs = it }
+        }
+    }
+
+    companion object {
+        private const val SOURCE = "binary_sensor.presence"
+        private const val OTHER_SOURCE = "binary_sensor.kitchen_motion"
+        private const val MINUTE = 60_000L
+        private const val DAY = 24L * 60L * MINUTE
+
+        private fun aggregate(
+            request: HaPresenceRequest,
+            revision: Long,
+            state: HaPresenceValue,
+            manager: Long = 1L,
+            feed: Long = 1L,
+            marker: HaPresenceActivityMarker? = null,
+            phase: HaPresencePhase = HaPresencePhase.LIVE,
+            hydrated: Boolean = true,
+            detail: String = "",
+            sources: Set<String> = setOf(SOURCE),
+        ) = HaPresenceAggregate(
+            controllerEpoch = request.controllerEpoch,
+            managerGeneration = manager,
+            feedGeneration = feed,
+            feedRevision = revision,
+            phase = phase,
+            detail = detail,
+            finalStates = sources.associateWith { state },
+            hydrated = hydrated,
+            selectedEntityIds = sources,
+            learnedLeaseMs = MIN_AUTO_SLEEP_LEASE_MS,
+            activityMarker = marker,
+        )
+    }
+}

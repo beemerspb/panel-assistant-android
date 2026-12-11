@@ -1,0 +1,92 @@
+{
+  "note": "Shared admission matrix for the home dashboard route. The Kotlin suite asserts the SERVER verdict; the browser suite asserts the CLIENT never refuses a route the server accepts. Exact regex parity is unreachable \u2014 the server percent-decodes to reject traversal and a client expression cannot \u2014 so the client is a deliberate superset and the server stays the authority. Two independently maintained expressions are what let a non-compiling client pattern pass unnoticed, so both sides read this file rather than restating each other.",
+  "serverAccepts": [
+    "/lovelace",
+    "/alpha",
+    "/alpha/",
+    "/alpha/view",
+    "/alpha/view/",
+    "/alpha//view",
+    "/alpha/Upper%20Floor",
+    "/alpha/view?kiosk=1#main",
+    "/alpha/view?a=b c",
+    "/alpha/my view",
+    "alpha/view",
+    "  /alpha/view  ",
+    "/dashboard-name/tab-name",
+    "/a_b-c9/x"
+  ],
+  "serverRejects": [
+    "https://ha.example/wall-panel",
+    "HTTPS://ha.example/wall-panel",
+    "javascript:alert(1)",
+    "//ha.example/wall-panel",
+    "//alpha/view",
+    "../wall-panel",
+    "wall%2fpanel",
+    "wall\\panel",
+    "null",
+    "/alpha/../evil",
+    "/alpha/%2e%2e/evil",
+    "/alpha/%2Foutside",
+    "/alpha/%2",
+    "/Alpha",
+    "/_alpha",
+    "/-alpha"
+  ],
+  "meansAccountDefault": [
+    "",
+    "   ",
+    "/",
+    "//",
+    "/#view",
+    " /?kiosk "
+  ],
+  "clientMustReject": [
+    "wall%2fpanel",
+    "https://ha.example/wall-panel",
+    "HTTPS://ha.example/wall-panel",
+    "javascript:alert(1)",
+    "//ha.example/wall-panel",
+    "//alpha/view",
+    "../wall-panel",
+    "wall\\panel",
+    "/Alpha",
+    "/_alpha",
+    "/-alpha"
+  ],
+  "clientSupersetNote": "Routes such as `null` and percent-escaped traversal are refused by the server only. Deciding them needs decoding the client does not do, so they are the authority's job and the client is permitted to admit them.",
+  "clientAcceptsServerRejects": [
+    "null",
+    "/alpha/../evil",
+    "/alpha/%2e%2e/evil",
+    "/alpha/%2Foutside",
+    "/alpha/%2"
+  ],
+  "rootNotes": [
+    {
+      "path": "/alpha/view?kiosk=1#main",
+      "unknownRoot": ""
+    },
+    {
+      "path": "  /dashboard-name/tab-name?x=1#view  ",
+      "unknownRoot": "/dashboard-name"
+    },
+    {
+      "path": "alpha/view",
+      "unknownRoot": ""
+    },
+    {
+      "path": "/a_b-c9/x",
+      "unknownRoot": "/a_b-c9"
+    },
+    {
+      "path": "https://ha.example/wall-panel",
+      "unknownRoot": ""
+    },
+    {
+      "path": "/#view",
+      "unknownRoot": ""
+    }
+  ]
+}

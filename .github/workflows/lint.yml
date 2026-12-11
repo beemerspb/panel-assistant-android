@@ -1,0 +1,116 @@
+name: Lint
+run-name: Lint · ${{ github.event_name == 'schedule' && 'nightly' || github.ref_name }}
+
+# Full Android lint takes about seven minutes on a hosted runner, so it runs beside CI rather than inside
+# it: on every push to main, on pull requests, nightly and on demand. It replaces the release build's
+# fatal-only lint pass, which CI and the Release workflow skip. The Release workflow requires this
+# check to have passed on main for the exact commit it publishes, so it must run on every push to main
+# without a path filter, and not on tags, where a newer run would hold the release until it finished.
+on:
+  schedule:
+    - cron: '23 2 * * *'
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Branch and PR updates supersede their predecessors. Main checks belong to a
+# commit, so later pushes cannot evict a release cut even while it is pending.
+# Tags, manual trials and schedules each retain their own independent run.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}-${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && github.sha || (github.event_name == 'pull_request' || (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/'))) && 'latest' || github.run_id }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  lint:
+    name: Android lint
+    runs-on: ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && !endsWith(github.actor, '[bot]') && !endsWith(github.triggering_actor, '[bot]') && vars.CI_RUNNER == 'blacksmith' && (vars.CI_BLACKSMITH_HEAVY_RUNNER || 'blacksmith-4vcpu-ubuntu-2404') || 'ubuntu-24.04' }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      # Blacksmith serves actions/cache from beside its runners (a 423 MB Gradle entry restores in 2 s), so the
+      # pinned SDK packages and setup-android's command-line tools come from it rather than dl.google.com, whose
+      # NDK and command-line tools downloads took 6 to 53 s per job. Hosted runners skip it: this repository's
+      # GitHub cache is at its 10 GB limit and an NDK entry would evict the Gradle caches. A miss or a stale
+      # entry only costs the download, because the install step still checks every package.
+      # Only the packages the runner image lacks are cached: an entry restored over the image's own package
+      # directories failed in tar on every job (.github/scripts/android-sdk-cache-plan.sh).
+      - name: List the SDK packages this runner lacks
+        id: android-sdk-plan
+        if: startsWith(runner.name, 'blacksmith-')
+        run: .github/scripts/android-sdk-cache-plan.sh "cmdline-tools;22.0" "platforms;android-37.0" "build-tools;36.0.0" "ndk;27.0.12077973" "cmake;3.22.1" >> "$GITHUB_OUTPUT"
+      - name: Restore the Android SDK packages
+        id: android-sdk
+        if: startsWith(runner.name, 'blacksmith-') && steps.android-sdk-plan.outputs.paths != ''
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.android-sdk-plan.outputs.paths }}
+          key: android-sdk-v2-${{ runner.os }}-${{ steps.android-sdk-plan.outputs.key }}
+
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+        with:
+          # The action's default package list includes the retired `tools` package, which sdkmanager
+          # from cmdline-tools 20.0 can no longer find, so the step failed before doing any work.
+          packages: platform-tools
+
+      - name: Install Android build toolchain
+        run: .github/scripts/install-android-sdk.sh "platforms;android-37.0" "build-tools;36.0.0" "ndk;27.0.12077973" "cmake;3.22.1"
+      # Saved here, once the packages are complete, and only on a miss: as a post step of the restore it
+      # re-archived the entry (866 MB for the build SDK) after every job, 3 to 9 s, even after a hit.
+      - name: Save the Android SDK packages
+        if: startsWith(runner.name, 'blacksmith-') && steps.android-sdk-plan.outputs.paths != '' && steps.android-sdk.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.android-sdk-plan.outputs.paths }}
+          key: android-sdk-v2-${{ runner.os }}-${{ steps.android-sdk-plan.outputs.key }}
+
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-provider: enhanced
+
+      - name: Run full lint
+        run: ./gradlew :app:lintDebug --configuration-cache --stacktrace
+
+      - name: Keep the lint report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: lint-report
+          path: app/build/reports/lint-results-debug.*
+          if-no-files-found: warn
+
+  # Warns, never fails, when this push to main has taken longer than the workflow's budget in
+  # .github/ci-budget.json, or when one of its set-up steps took longer than the per-step budget, so a
+  # slowdown shows on the push that caused it rather than in the next weekly check. GitHub-hosted on purpose.
+  budget:
+    if: ${{ always() && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    needs: [lint]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: Check out the budget
+        continue-on-error: true
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github
+      - name: Compare this run's time with its budget
+        continue-on-error: true
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/check_ci_budget.py --this-run

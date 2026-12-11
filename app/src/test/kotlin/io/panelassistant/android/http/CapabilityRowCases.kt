@@ -1,0 +1,59 @@
+package io.panelassistant.android.http
+
+import io.panelassistant.android.control.fakeProfile
+import io.panelassistant.android.device.EvdevButton
+import io.panelassistant.android.device.ScreenOff
+import io.panelassistant.android.hardware.LedBackend
+import io.panelassistant.android.i18n.AppLocale
+import io.panelassistant.android.i18n.CatalogueLoader
+import io.panelassistant.android.i18n.Strings
+import io.panelassistant.android.input.ButtonCaptureHealth
+import io.panelassistant.android.input.EvdevButtonClient
+import io.panelassistant.android.input.EvdevStreamSession
+import java.io.File
+
+/** The shipped catalogue, as the server loads it. */
+internal val testCatalogue = CatalogueLoader { File("src/main/assets", it).readText() }
+
+/** The English the capability rows put on the wire. */
+internal val englishCatalogue: Strings by lazy { testCatalogue.strings(AppLocale.ENGLISH) }
+
+/** Every branch of every diagnostics capability row, named, for tests that render them all. */
+internal fun capabilityRowCases(): List<Pair<String, DiagReader.Cap>> = buildList {
+    val flags = listOf(false to false, true to false, false to true, true to true)
+    for ((su, daemon) in flags) {
+        add("root su=$su daemon=$daemon" to DiagReader.rootSuCapability(su, daemon))
+        add("brightness write su=$su daemon=$daemon" to DiagReader.screenBrightnessCapability(true, su, daemon, "pkg"))
+        add("brightness su=$su daemon=$daemon" to DiagReader.screenBrightnessCapability(false, su, daemon, "pkg"))
+        for (route in ScreenOff.entries) {
+            add("screen $route su=$su daemon=$daemon" to DiagReader.screenOnOffCapability(route, su, daemon))
+        }
+    }
+    val button = EvdevButton("/dev/input/event7", 116, grab = true, eventType = "power")
+    val profiles = listOf(
+        "sandboxed" to fakeProfile(appCanSu = false),
+        "buttons" to fakeProfile(appCanSu = true, evdevButtons = listOf(button, button)),
+        "backlight" to fakeProfile(appCanSu = true, hasButtonBacklight = true),
+        "hardware" to fakeProfile(appCanSu = true),
+    )
+    for ((label, profile) in profiles) for (daemon in listOf(true, false)) {
+        add("daemon $label running=$daemon" to DiagReader.helperDaemonCapability(profile, daemon))
+    }
+    for (rootish in listOf(true, false)) {
+        add("verified rootish=$rootish" to DiagReader.verifiedOperationsCapability(rootish))
+    }
+    for (backend in LedBackend.entries) add("led backend=$backend" to DiagReader.rgbLedCapability(backend))
+    for (rootish in listOf(true, false)) add("system rootish=$rootish" to DiagReader.systemActionsCapability(rootish))
+    val streams = listOf(
+        EvdevButtonClient.Snapshot(EvdevButtonClient.State.ACTIVE, EvdevStreamSession.Mode.VERIFIED, null),
+        EvdevButtonClient.Snapshot(EvdevButtonClient.State.ACTIVE, EvdevStreamSession.Mode.LEGACY, null),
+        EvdevButtonClient.Snapshot(EvdevButtonClient.State.RETRYING, null, "helper rejected WATCH"),
+        EvdevButtonClient.Snapshot(EvdevButtonClient.State.STOPPED, null, null),
+    )
+    for ((index, stream) in streams.withIndex()) for (a11y in listOf(true, false)) for (count in listOf(0, 2)) {
+        add(
+            "buttons stream=$index a11y=$a11y count=$count" to
+                DiagReader.hardwareButtonsCapability(ButtonCaptureHealth.evaluate(a11y, count, stream, "pkg")),
+        )
+    }
+}

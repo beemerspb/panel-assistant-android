@@ -1,0 +1,292 @@
+package io.panelassistant.android.util
+
+import io.panelassistant.android.sensors.HaPanelDeviceMatcher
+import android.util.Log
+import io.ktor.websocket.Frame
+import io.ktor.websocket.close
+import io.ktor.websocket.readText
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+import java.io.InputStream
+
+/**
+ * Best-effort resolution of this panel's Home Assistant **device-settings URL**, so the info page can offer
+ * a one-click "Open in Home Assistant". HA's device-registry id is random (not derivable), so it must be read
+ * from HA's API.
+ *
+ * It authenticates with the built-in renderer's existing HA access token. The device id comes from the
+ * WebSocket command
+ * `config/entity_registry/list_for_display` — the SAME command the frontend uses to render entities for
+ * **every** user, so it works for **non-admin** accounts too (unlike the admin-only `/api/template`). We find
+ * this panel's own entity by its stable panel-id prefix, with its historical friendly-name prefix as a
+ * compatibility fallback, and take the entry's `di` (device id).
+ *
+ * Any failure (a rejected token, API unreachable, no matching entity) returns null and the link is hidden.
+ */
+object HaLink {
+    private const val TAG = "HaLink"
+    private const val FORM = "application/x-www-form-urlencoded"
+    internal const val MAX_WS_FRAME_BYTES = 16L * 1024L * 1024L
+    internal const val WS_RESOLUTION_DEADLINE_MS = 15_000L
+    internal const val MAX_HTTP_RESPONSE_BYTES = 2L * 1024L * 1024L
+    internal const val MAX_TOKEN_RESPONSE_BYTES = 64L * 1024L
+    internal const val MAX_OAUTH_TOKEN_CHARS = 16 * 1024
+    internal const val MAX_OAUTH_EXPIRES_IN_SEC = 365L * 24L * 60L * 60L
+
+    /** Resolve through the built-in renderer's already-authenticated HA connection. The returned link is
+     * deliberately based on [base], not an unrelated advertised internal/external URL: the same native
+     * endpoint which rendered the panel is the authoritative server and reverse-proxy base path. */
+    fun resolveWithAccessToken(
+        base: String,
+        token: String,
+        entryId: String,
+        preferIpv4: Boolean,
+        ipv4Only: Boolean,
+    ): String? {
+        if (base.isBlank() || token.isBlank()) return null
+        return runCatching {
+            val normalized = base.trim().trimEnd('/')
+            val devId = deviceIdViaWs(normalized, token, entryId, preferIpv4, ipv4Only)
+                ?: run { Log.i(TAG, "no single HA device for the Panel Assistant entry"); return null }
+            "$normalized/config/devices/device/$devId".also { Log.i(TAG, "native HA device link resolved") }
+        }.onFailure { Log.i(TAG, "native resolve failed: ${it.message}") }.getOrNull()
+    }
+
+    /** Cache owner for a resolution. It includes the Panel Assistant entry because the HA device can change
+     * without the renderer endpoint changing (for example after the integration re-adds the panel). */
+    internal fun resolutionTarget(base: String, entryId: String): String {
+        val normalizedBase = base.trim().trimEnd('/')
+        // Keep this persisted value text-safe for migration/export compatibility and
+        // unambiguous without relying on a delimiter which could occur in a URL.
+        return "v1:${normalizedBase.length}:$normalizedBase:$entryId"
+    }
+
+    /** An access token plus its remaining lifetime in seconds (as HA's /auth/token reports `expires_in`). */
+    data class TokenSet(val accessToken: String, val expiresInSec: Long)
+
+    /**
+     * Outcome of a refresh-token exchange. The distinction matters on an unattended panel: a
+     * [Rejected] means the server terminally refused the unchanged refresh request (invalid/revoked
+     * token, wrong required client id, or inactive user), while a [Transient] failure (HA
+     * restarting, network blip, timeout, 5xx) says nothing about the token and must never be treated
+     * as a revocation — nuking a valid login over a flaky moment leaves a wall panel dead until an
+     * admin re-provisions it.
+     */
+    sealed class Refresh {
+        data class Success(val tokens: TokenSet) : Refresh()
+        object Rejected : Refresh()
+        /** [detail] names the transport failure (certificate, DNS, timeout, HTTP 5xx) so an admission
+         *  screen can point at the real fault instead of blaming the credential. It is the raw server
+         *  or platform text and stays ON the panel; [evidence] is the same failure classified from the
+         *  exception type, and is the only form a pasteable diagnostic surface may carry. */
+        data class Transient(
+            val detail: String? = null,
+            val evidence: HaTransportEvidence = HaTransportEvidence.UNKNOWN,
+        ) : Refresh()
+    }
+
+    data class OAuthTokens(
+        val accessToken: String,
+        val refreshToken: String,
+        val expiresInSec: Long,
+    )
+
+    sealed class AuthorizationCodeExchange {
+        data class Success(val tokens: OAuthTokens) : AuthorizationCodeExchange()
+        object Rejected : AuthorizationCodeExchange()
+        object Transient : AuthorizationCodeExchange()
+    }
+
+    /** Exchange a browser-issued authorization code without ever exposing the resulting credentials to
+     * the browser. Invalid/expired codes are terminal; transport, server and malformed-success failures
+     * remain retryable by starting a fresh browser login. */
+    fun exchangeAuthorizationCode(
+        base: String,
+        code: String,
+        clientId: String,
+    ): AuthorizationCodeExchange {
+        if (code.isBlank() || code.length > 4_096 || clientId.isBlank() || clientId.length > 2_048) {
+            return AuthorizationCodeExchange.Rejected
+        }
+        return try {
+            val body = post(
+                "${base.trimEnd('/')}/auth/token",
+                null,
+                "grant_type=authorization_code&code=${enc(code)}&client_id=${enc(clientId)}",
+                FORM,
+                MAX_TOKEN_RESPONSE_BYTES,
+            )
+            parseAuthorizationCodeTokens(body)?.let(AuthorizationCodeExchange::Success)
+                ?: AuthorizationCodeExchange.Transient
+        } catch (e: HttpError) {
+            Log.i(TAG, "authorization-code exchange failed: HTTP ${e.code}")
+            if (e.code in intArrayOf(400, 401, 403)) AuthorizationCodeExchange.Rejected
+            else AuthorizationCodeExchange.Transient
+        } catch (e: Exception) {
+            Log.i(TAG, "authorization-code exchange failed: ${e.javaClass.simpleName}")
+            AuthorizationCodeExchange.Transient
+        }
+    }
+
+    internal fun parseAuthorizationCodeTokens(body: String): OAuthTokens? = runCatching {
+        val json = JSONObject(body)
+        val access = json.opt("access_token") as? String ?: return@runCatching null
+        val refresh = json.opt("refresh_token") as? String ?: return@runCatching null
+        val expiresValue = json.opt("expires_in") as? Number ?: return@runCatching null
+        val expiresDouble = expiresValue.toDouble()
+        if (!expiresDouble.isFinite() || expiresDouble % 1.0 != 0.0) return@runCatching null
+        val expires = expiresValue.toLong()
+        val tokenType = when (val value = json.opt("token_type")) {
+            null -> ""
+            is String -> value
+            else -> return@runCatching null
+        }
+        if (access.isBlank() || access.length > MAX_OAUTH_TOKEN_CHARS ||
+            refresh.isBlank() || refresh.length > MAX_OAUTH_TOKEN_CHARS ||
+            expires !in 1..MAX_OAUTH_EXPIRES_IN_SEC ||
+            (tokenType.isNotBlank() && !tokenType.equals("Bearer", ignoreCase = true))
+        ) return@runCatching null
+        OAuthTokens(access, refresh, expires)
+    }.getOrNull()
+
+    /**
+     * Exchange a refresh token for a fresh access token (OAuth `grant_type=refresh_token`, the same call
+     * the HA Companion makes). Classifies failures — see [Refresh]. Blocking HTTP — call it off the main
+     * thread (the renderer's JS-bridge thread is fine).
+     */
+    fun refreshAccessToken(base: String, refreshToken: String, clientId: String = ""): Refresh = try {
+        // client_id must match the one the refresh token was issued for. Default = HA origin (the
+        // frontend's own client_id); override to reuse a token from another client (e.g. the Companion).
+        val cid = clientId.ifBlank { "${base.trimEnd('/')}/" }
+        val json = JSONObject(
+            post(
+                "${base.trimEnd('/')}/auth/token", null,
+                "grant_type=refresh_token&refresh_token=${enc(refreshToken)}&client_id=${enc(cid)}", FORM,
+            ),
+        )
+        val access = json.optString("access_token").takeIf { it.isNotBlank() }
+        // A 200 without a token is a server oddity, not a revocation — treat as transient.
+        if (access == null) {
+            Refresh.Transient(
+                "token refresh returned no access token",
+                HaTransportEvidence(HaTransportFault.PROTOCOL, "MissingAccessToken"),
+            )
+        } else Refresh.Success(TokenSet(access, json.optLong("expires_in", 1800L)))
+    } catch (e: HttpError) {
+        Log.i(TAG, "refresh failed: HTTP ${e.code}")
+        // Home Assistant uses 400 for invalid refresh requests, including a wrong required client id,
+        // and 403 for an inactive user. These unchanged requests cannot recover by retrying; 5xx from a
+        // restart or proxy and 404 from a wrong endpoint remain transient/configuration evidence.
+        if (e.code in intArrayOf(400, 401, 403)) {
+            Refresh.Rejected
+        } else {
+            Refresh.Transient(
+                "token refresh failed: HTTP ${e.code}",
+                HaTransportFault.evidenceOfHttpStatus(e.code),
+            )
+        }
+    } catch (e: Exception) {
+        Log.i(TAG, "refresh failed: ${e.message}")
+        // Classified HERE, where the exception itself is in scope. A caller downstream sees only
+        // `detail`, which is the platform's text — the classification cannot be recovered from it
+        // without guessing, and guessing from a message is exactly what this avoids.
+        Refresh.Transient(e.message, HaTransportFault.evidenceOf(e))
+    }
+
+    /**
+     * Read `config/device_registry/list` over the WebSocket API and return the id of the one device row
+     * Panel Assistant registered for [entryId] ([HaPanelDeviceMatcher.preferred]).
+     */
+    internal fun deviceIdViaWs(
+        base: String,
+        token: String,
+        entryId: String,
+        preferIpv4: Boolean,
+        ipv4Only: Boolean,
+        resolver: ((String) -> List<java.net.InetAddress>)? = null,
+    ): String? = runBlocking {
+        val wsUrl = base.replaceFirst("https://", "wss://").replaceFirst("http://", "ws://") + "/api/websocket"
+        val client = HaWebSocketClients.client(preferIpv4 = preferIpv4, ipv4Only = ipv4Only, resolver = resolver)
+        try {
+            withTimeoutOrNull(WS_RESOLUTION_DEADLINE_MS) {
+                var devId: String? = null
+                val session = HaWebSocketClients.open(client, wsUrl, MAX_WS_FRAME_BYTES)
+                try {
+                    with(session) {
+                        (incoming.receive() as? Frame.Text)?.readText() // auth_required
+                        send(Frame.Text(JSONObject().put("type", "auth").put("access_token", token).toString()))
+                        if ((incoming.receive() as? Frame.Text)?.readText().orEmpty().contains("auth_ok")) {
+                            send(Frame.Text("""{"id":1,"type":"config/device_registry/list"}"""))
+                            // Read frames until the id:1 result (skip any interleaved events/pongs). The whole
+                            // connect/auth/query exchange has one deadline, so a silent endpoint cannot strand
+                            // the service's resolver thread indefinitely.
+                            run frames@{
+                                repeat(8) {
+                                    val msg = (incoming.receive() as? Frame.Text)?.readText() ?: return@repeat
+                                    if (msg.contains("\"id\":1")) { devId = deviceId(msg, entryId); return@frames }
+                                }
+                            }
+                        }
+                    }
+                } finally {
+                    session.close()
+                }
+                devId
+            }
+        } finally {
+            client.close()
+        }
+    }
+
+    private fun deviceId(response: String, entryId: String): String? {
+        val rows = JSONObject(response).optJSONArray("result") ?: return null
+        val devices = (0 until rows.length()).mapNotNull(rows::optJSONObject)
+        val match = HaPanelDeviceMatcher.preferred(devices, setOf(entryId)) as? HaPanelDeviceMatcher.Match.Found
+        return match?.device?.optString("id")?.takeIf(String::isNotBlank)
+    }
+
+    private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
+    private fun post(
+        url: String,
+        token: String?,
+        body: String,
+        ctype: String,
+        maxResponseBytes: Long = MAX_HTTP_RESPONSE_BYTES,
+    ) = req(url, "POST", token, body, ctype, maxResponseBytes)
+
+    /** Non-2xx HTTP response — typed so callers can tell a definitive server refusal from a network fault. */
+    class HttpError(val code: Int, method: String) : RuntimeException("$method -> $code")
+
+    private fun req(
+        url: String,
+        method: String,
+        token: String?,
+        body: String?,
+        ctype: String?,
+        maxResponseBytes: Long = MAX_HTTP_RESPONSE_BYTES,
+    ): String {
+        val c = (URL(url).openConnection() as HttpURLConnection).apply {
+            instanceFollowRedirects = false
+            requestMethod = method; connectTimeout = 5000; readTimeout = 5000
+            token?.let { setRequestProperty("Authorization", "Bearer $it") }
+            if (body != null) { doOutput = true; ctype?.let { setRequestProperty("Content-Type", it) } }
+        }
+        try {
+            body?.let { c.outputStream.use { os -> os.write(it.toByteArray()) } }
+            val code = c.responseCode
+            val text = (if (code in 200..299) c.inputStream else c.errorStream)
+                ?.use { readHttpBody(it, maxResponseBytes) }.orEmpty()
+            if (code !in 200..299) throw HttpError(code, method)
+            return text
+        } finally {
+            c.disconnect()
+        }
+    }
+
+    internal fun readHttpBody(input: InputStream, maxBytes: Long = MAX_HTTP_RESPONSE_BYTES): String =
+        String(BoundedStreams.readBytes(input, maxBytes), Charsets.UTF_8)
+}

@@ -1,0 +1,406 @@
+package io.panelassistant.android.panelassistant
+
+import io.panelassistant.android.HaAuthOwner
+import io.panelassistant.android.assist.VoiceSettings
+import io.panelassistant.android.audio.MicrophoneCheck
+import io.panelassistant.android.audio.MicrophonePresence
+import io.panelassistant.android.audio.MicrophoneStatus
+import io.panelassistant.android.audio.PcmFrame
+import io.panelassistant.android.sensors.HaApiSession
+import io.panelassistant.android.sensors.HaApiSessionProvider
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.selects.onTimeout
+import kotlinx.coroutines.selects.select
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * The panel's side of its Assist satellite, driven through the real transport owner against a scripted
+ * Home Assistant: what the panel says after hello, how a turn's audio goes out, and what it does with
+ * what Home Assistant sends back.
+ */
+@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+class PanelAssistantVoiceTest {
+
+    @Test fun `an accepted hello that grants voice is followed by the panel's wake words`() = runTest {
+        val rig = rig()
+        val hello = JSONObject(rig.connection.sent.first())
+        assertTrue(hello.getJSONArray("capabilities").toList().contains("voice"))
+
+        val configuration = rig.connection.sentOfType(PanelAssistantVoice.COMMAND_VOICE_CONFIGURATION).single()
+        assertEquals("opaque-session", configuration.getString("session"))
+        assertTrue(configuration.getBoolean("enabled"))
+        assertEquals(listOf("okay_nabu", "hey_jarvis"), configuration.getJSONArray("active").toList())
+        // A blank pipeline means Home Assistant's preferred one, so it is not sent at all.
+        assertEquals("pipe-b", configuration.getJSONObject("pipelines").getString("hey_jarvis"))
+        assertFalse(configuration.getJSONObject("pipelines").has("okay_nabu"))
+        val word = configuration.getJSONArray("wake_words").getJSONObject(1)
+        assertEquals("Hey Jarvis", word.getString("wake_word"))
+    }
+
+    @Test fun `an imported wake word is reported with the SHA-256 of the model the panel holds`() = runTest {
+        val dir = kotlin.io.path.createTempDirectory("wakeword").toFile()
+        try {
+            val manifest = { phrase: String, model: String ->
+                """{"type":"micro","wake_word":"$phrase","model":"$model","micro":{"probability_cutoff":0.9,"feature_step_size":10,"sliding_window_size":5}}"""
+            }
+            val catalog = io.panelassistant.android.assist.wakeword.WakeWordCatalog(
+                bundled = object : io.panelassistant.android.assist.wakeword.WakeWordCatalog.BundledModels {
+                    override fun ids() = listOf("okay_nabu")
+                    override fun manifest(id: String) = manifest("Okay Nabu", "okay_nabu.tflite")
+                    override fun model(file: String) = byteArrayOf(1)
+                },
+                importDir = dir,
+                accepts = { _, _ -> true },
+            )
+            val model = byteArrayOf(7, 7, 7)
+            catalog.import("hey_pickle", manifest("Hey Pickle", "hey_pickle.tflite").toByteArray(), model)
+            val settings = VoiceSettings(enabled = true, wakeWords = listOf("okay_nabu"), pipelines = emptyMap())
+            val rig = rig(
+                configuration = PanelAssistantVoiceConfiguration.of(
+                    MicrophoneStatus(MicrophonePresence.PROVEN), settings, catalog.available(), catalog::importedSha256,
+                ),
+            )
+            val words = rig.connection.sentOfType(PanelAssistantVoice.COMMAND_VOICE_CONFIGURATION).single().getJSONArray("wake_words")
+            assertFalse(words.getJSONObject(0).has("sha256"))
+            assertEquals("hey_pickle", words.getJSONObject(1).getString("id"))
+            assertEquals(
+                java.security.MessageDigest.getInstance("SHA-256").digest(model).joinToString("") { "%02x".format(it) },
+                words.getJSONObject(1).getString("sha256"),
+            )
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test fun `a panel with nothing to configure offers no voice`() = runTest {
+        val rig = rig(configuration = null)
+        val hello = JSONObject(rig.connection.sent.first())
+        assertFalse(hello.getJSONArray("capabilities").toList().contains("voice"))
+        assertTrue(rig.connection.sentOfType(PanelAssistantVoice.COMMAND_VOICE_CONFIGURATION).isEmpty())
+    }
+
+    /** The hello and configuration a panel sends for [microphone], built the way the service builds them. */
+    private fun TestScope.describe(microphone: MicrophoneStatus): Pair<Boolean, JSONObject?> {
+        val settings = VoiceSettings(enabled = true, wakeWords = emptyList(), pipelines = emptyMap())
+        val rig = rig(configuration = PanelAssistantVoiceConfiguration.of(microphone, settings, emptyList()))
+        val offered = JSONObject(rig.connection.sent.first()).getJSONArray("capabilities").toList().contains("voice")
+        return offered to rig.connection.sentOfType(PanelAssistantVoice.COMMAND_VOICE_CONFIGURATION).singleOrNull()
+    }
+
+    @Test fun `a panel whose unproven microphone passed its check offers voice and says so`() = runTest {
+        val (offered, configuration) = describe(MicrophoneStatus(MicrophonePresence.UNPROVEN, MicrophoneCheck.PASSED))
+        assertTrue(offered)
+        val microphone = configuration!!.getJSONObject("microphone")
+        assertEquals("unproven", microphone.getString("presence"))
+        assertEquals("passed", microphone.getString("check"))
+        assertFalse(microphone.has("detail"))
+    }
+
+    @Test fun `a panel whose microphone failed its check still offers voice and tells Home Assistant why`() = runTest {
+        val (offered, configuration) = describe(
+            MicrophoneStatus(MicrophonePresence.UNPROVEN, MicrophoneCheck.NO_AUDIO, "AudioRecord could not be opened"),
+        )
+        assertTrue("the owner's switch stays reachable so the check can be retried", offered)
+        assertTrue(configuration!!.getBoolean("enabled"))
+        val microphone = configuration.getJSONObject("microphone")
+        assertEquals("no_audio", microphone.getString("check"))
+        assertEquals("AudioRecord could not be opened", microphone.getString("detail"))
+        assertEquals("silent", describe(MicrophoneStatus(MicrophonePresence.UNPROVEN, MicrophoneCheck.SILENT))
+            .second!!.getJSONObject("microphone").getString("check"))
+    }
+
+    @Test fun `a panel with no microphone offers no voice at all`() = runTest {
+        val (offered, configuration) = describe(MicrophoneStatus(MicrophonePresence.ABSENT))
+        assertFalse(offered)
+        assertEquals(null, configuration)
+    }
+
+    @Test fun `every microphone presence reaches the describe as itself`() = runTest {
+        MicrophonePresence.entries.forEach { presence ->
+            val (offered, configuration) = describe(MicrophoneStatus(presence))
+            assertEquals(presence.toString(), presence != MicrophonePresence.ABSENT, offered)
+            if (offered) assertEquals(presence.wireValue, configuration!!.getJSONObject("microphone").getString("presence"))
+        }
+    }
+
+    @Test fun `audio heard before Home Assistant names the handler goes out first, in order, then the end`() = runTest {
+        val rig = rig()
+        val turn = rig.voice.begin("hey_jarvis", continued = false)!!
+        // Said straight after the wake word, before the turn has even been requested.
+        turn.onFrame(frame(1, -2))
+        turn.onFrame(frame(3, 4))
+        runCurrent()
+        val run = rig.connection.sentOfType(PanelAssistantVoice.COMMAND_VOICE_RUN).single()
+        assertEquals("hey_jarvis", run.getString("wake_word_id"))
+        assertFalse(run.getBoolean("continued"))
+        assertTrue(rig.connection.binary.isEmpty())
+
+        rig.connection.reply(run, JSONObject().put("handler_id", 7))
+        runCurrent()
+        turn.onFrame(frame(5, 6))
+        turn.endAudio()
+        runCurrent()
+
+        assertEquals(4, rig.connection.binary.size)
+        assertArrayEquals(byteArrayOf(7, 1, 0, -2, -1), rig.connection.binary[0])
+        assertArrayEquals(byteArrayOf(7, 3, 0, 4, 0), rig.connection.binary[1])
+        assertArrayEquals(byteArrayOf(7, 5, 0, 6, 0), rig.connection.binary[2])
+        assertArrayEquals(byteArrayOf(7), rig.connection.binary[3])
+    }
+
+    @Test fun `a turn's end says how Home Assistant ended it, and drops what is not a code`() = runTest {
+        val rig = rig()
+        val turn = rig.voice.begin("okay_nabu", continued = false)!!
+        runCurrent()
+        val run = rig.connection.sentOfType(PanelAssistantVoice.COMMAND_VOICE_RUN).single()
+        rig.connection.reply(run, JSONObject().put("handler_id", 3))
+        rig.connection.event(run, JSONObject().put("kind", "end").put("outcome", "error").put("code", "no_intent_match"))
+        runCurrent()
+        assertEquals(VoiceTurnEvent.End("error", "no_intent_match"), turn.events.receive())
+
+        val second = rig.voice.begin("okay_nabu", continued = false)!!
+        runCurrent()
+        val next = rig.connection.sentOfType(PanelAssistantVoice.COMMAND_VOICE_RUN).last()
+        rig.connection.reply(next, JSONObject().put("handler_id", 4))
+        rig.connection.event(next, JSONObject().put("kind", "end").put("outcome", "a sentence, not a code").put("code", 7))
+        runCurrent()
+        assertEquals(VoiceTurnEvent.End(), second.events.receive())
+    }
+
+    @Test fun `a turn hears when to stop, what to play from its own server, and that it is over`() = runTest {
+        val rig = rig()
+        val turn = rig.voice.begin(null, continued = true)!!
+        runCurrent()
+        val run = rig.connection.sentOfType(PanelAssistantVoice.COMMAND_VOICE_RUN).single()
+        assertTrue(run.isNull("wake_word_id"))
+        assertTrue(run.getBoolean("continued"))
+        rig.connection.reply(run, JSONObject().put("handler_id", 3))
+        rig.connection.event(run, JSONObject().put("kind", "listen_end"))
+        rig.connection.event(
+            run,
+            JSONObject().put("kind", "play").put("url", "/api/tts_proxy/a.mp3").put("continue_conversation", true),
+        )
+        rig.connection.event(run, JSONObject().put("kind", "end"))
+        runCurrent()
+
+        assertEquals(VoiceTurnEvent.ListenEnd, turn.events.receive())
+        assertEquals(VoiceTurnEvent.Play("https://ha.example/api/tts_proxy/a.mp3", true), turn.events.receive())
+        assertEquals(VoiceTurnEvent.End(), turn.events.receive())
+
+        rig.voice.played(null)
+        runCurrent()
+        val played = rig.connection.sentOfType(PanelAssistantVoice.COMMAND_VOICE_PLAYED).single()
+        assertFalse(played.has("announce_id"))
+    }
+
+    @Test fun `an announcement is handed over resolved, and its end is reported by id`() = runTest {
+        val rig = rig()
+        rig.connection.inbound.trySend(
+            JSONObject().put("id", 1).put("type", "event").put(
+                "event",
+                JSONObject().put("kind", "voice_announce").put("announce_id", "abc_1")
+                    .put("url", "/api/tts_proxy/b.mp3").put("preannounce_url", JSONObject.NULL)
+                    .put("listen_after", true).put("message", "Stop what you are doing."),
+            ).toString(),
+        )
+        runCurrent()
+        assertEquals(
+            listOf(PanelAssistantAnnouncement("abc_1", "https://ha.example/api/tts_proxy/b.mp3", null, true, message = "Stop what you are doing.")),
+            rig.announcements,
+        )
+        rig.voice.played("abc_1")
+        rig.voice.played("abc_1", stopped = true)
+        runCurrent()
+        val played = rig.connection.sentOfType(PanelAssistantVoice.COMMAND_VOICE_PLAYED)
+        assertEquals(listOf("abc_1", "abc_1"), played.map { it.getString("announce_id") })
+        assertEquals("only a stop says how it ended", listOf(null, "stopped"), played.map { it.optString("outcome").ifEmpty { null } })
+    }
+
+    @Test fun `a streamed announcement and a streamed reply carry the stream they name, and the URL path carries none`() = runTest {
+        val rig = rig()
+        fun announce(id: String, stream: Any?, streamId: Any? = null) = rig.connection.inbound.trySend(
+            JSONObject().put("id", 1).put("type", "event").put(
+                "event",
+                JSONObject().put("kind", "voice_announce").put("announce_id", id).put("url", "/api/tts_proxy/b.mp3")
+                    .put("listen_after", false).apply {
+                        if (stream != null) put("stream", stream)
+                        if (streamId != null) put("stream_id", streamId)
+                    },
+            ).toString(),
+        )
+        announce("streamed", true, "s1")
+        announce("plain", null)
+        announce("not_boolean", "yes", "s1")
+        announce("no_id", true)
+        announce("id_not_text", true, 7)
+        announce("id_malformed", true, "a b")
+        runCurrent()
+        assertEquals(listOf("s1", null, null, null, null, null), rig.announcements.map { it.stream })
+
+        val turn = rig.voice.begin(null, continued = false)!!
+        runCurrent()
+        val run = rig.connection.sentOfType(PanelAssistantVoice.COMMAND_VOICE_RUN).single()
+        rig.connection.reply(run, JSONObject().put("handler_id", 3))
+        rig.connection.event(run, JSONObject().put("kind", "play").put("url", "/r.mp3").put("stream", true).put("stream_id", "s2"))
+        rig.connection.event(run, JSONObject().put("kind", "play").put("url", "/s.mp3"))
+        runCurrent()
+        assertEquals(VoiceTurnEvent.Play("https://ha.example/r.mp3", false, "s2"), turn.events.receive())
+        assertEquals(VoiceTurnEvent.Play("https://ha.example/s.mp3", false, null), turn.events.receive())
+    }
+
+    @Test fun `Home Assistant's pipeline colours reach the panel, and a malformed one is dropped`() = runTest {
+        val rig = rig()
+        rig.connection.inbound.trySend(
+            JSONObject().put("id", 1).put("type", "event").put(
+                "event",
+                JSONObject().put("kind", "voice_colors").put(
+                    "colors",
+                    JSONObject().put("okay_nabu", "#3D8BFF").put("hey_jarvis", "#00ff88")
+                        .put("alexa", "blue").put("hey_mycroft", 7),
+                ),
+            ).toString(),
+        )
+        runCurrent()
+        assertEquals(
+            listOf(mapOf("okay_nabu" to 0xFF3D8BFF.toInt(), "hey_jarvis" to 0xFF00FF88.toInt())),
+            rig.colors,
+        )
+        assertTrue("colours are not an announcement", rig.announcements.isEmpty())
+    }
+
+    @Test fun `leaving a turn Home Assistant has not ended cancels it there`() = runTest {
+        val rig = rig()
+        val turn = rig.voice.begin("okay_nabu", continued = false)!!
+        runCurrent()
+        val run = rig.connection.sentOfType(PanelAssistantVoice.COMMAND_VOICE_RUN).single()
+        rig.connection.reply(run, JSONObject().put("handler_id", 9))
+        runCurrent()
+        turn.close()
+        runCurrent()
+        val cancel = rig.connection.sentOfType("unsubscribe_events").single()
+        assertEquals(run.getLong("id"), cancel.getLong("subscription"))
+    }
+
+    @Test fun `a session that ends takes its turns with it`() = runTest {
+        val rig = rig()
+        val turn = rig.voice.begin("okay_nabu", continued = false)!!
+        runCurrent()
+        rig.connection.inbound.trySend(
+            JSONObject().put("id", 1).put("type", "event")
+                .put("event", JSONObject().put("kind", "session_closed").put("reason", "entry_unloaded")).toString(),
+        )
+        runCurrent()
+        assertEquals(VoiceTurnEvent.Failed(PanelAssistantVoice.CODE_SESSION_CLOSED), turn.events.receive())
+        assertEquals(VoiceTurnEvent.End(), turn.events.receive())
+    }
+
+    private class Rig(
+        val voice: PanelAssistantVoice,
+        val connection: ScriptedHa,
+        val announcements: MutableList<PanelAssistantAnnouncement>,
+        val colors: MutableList<Map<String, Int>>,
+    )
+
+    private fun TestScope.rig(
+        configuration: PanelAssistantVoiceConfiguration? = CONFIGURATION,
+    ): Rig {
+        val connection = ScriptedHa(grantVoice = configuration != null)
+        val announcements = mutableListOf<PanelAssistantAnnouncement>()
+        val colors = mutableListOf<Map<String, Int>>()
+        val voice = PanelAssistantVoice(
+            backgroundScope, { configuration }, { announcements += it }, onColors = { colors += it },
+        )
+        val owner = PanelAssistantTransportOwner(
+            scope = backgroundScope,
+            auth = HaApiSessionProvider { HaApiSession("https://ha.example", "token", owner = OWNER) },
+            connector = { _, _ -> connection },
+            workerDispatcher = StandardTestDispatcher(testScheduler),
+            monotonicMillis = { testScheduler.currentTime },
+            jitter = { bound -> bound },
+            observeForHello = { true },
+            voice = voice,
+        )
+        owner.replaceDemand(PanelAssistantTransportDemand(OWNER, IDENTITY))
+        runCurrent()
+        return Rig(voice, connection, announcements, colors)
+    }
+
+    /** Home Assistant's side of one socket: accepts hello and voice configuration, records the rest. */
+    private class ScriptedHa(private val grantVoice: Boolean) : PanelAssistantTransportConnection {
+        val inbound = Channel<String>(Channel.UNLIMITED)
+        val sent = mutableListOf<String>()
+        val binary = mutableListOf<ByteArray>()
+
+        fun sentOfType(type: String): List<JSONObject> =
+            sent.map(::JSONObject).filter { it.optString("type") == type }
+
+        fun reply(request: JSONObject, result: JSONObject) {
+            inbound.trySend(
+                JSONObject().put("id", request.getLong("id")).put("type", "result").put("success", true)
+                    .put("result", result).toString(),
+            )
+        }
+
+        fun event(request: JSONObject, event: JSONObject) {
+            inbound.trySend(
+                JSONObject().put("id", request.getLong("id")).put("type", "event").put("event", event).toString(),
+            )
+        }
+
+        override suspend fun send(text: String) {
+            sent += text
+            val frame = JSONObject(text)
+            when (frame.getString("type")) {
+                "panel_assistant/hello" -> reply(
+                    frame,
+                    JSONObject().put("protocol", 5).put("session", "opaque-session")
+                        .put("capabilities", JSONArray(if (grantVoice) listOf("voice") else emptyList<String>()))
+                        .put("integration", JSONObject().put("version", "0.7.0")),
+                )
+                PanelAssistantVoice.COMMAND_VOICE_CONFIGURATION -> reply(frame, JSONObject())
+                "ping" -> inbound.trySend(JSONObject().put("id", frame.getLong("id")).put("type", "pong").toString())
+            }
+        }
+
+        override suspend fun sendBinary(bytes: ByteArray) {
+            binary += bytes
+        }
+
+        override suspend fun receive(timeoutMs: Long): String? = select {
+            inbound.onReceive { it }
+            onTimeout(timeoutMs) { null }
+        }
+
+        override suspend fun close() {
+            inbound.close()
+        }
+    }
+
+    private companion object {
+        val OWNER = HaAuthOwner(url = "https://ha.example", refreshToken = "refresh", clientId = "", staticAccessToken = "")
+        val IDENTITY = PanelAssistantHelloIdentity(did = "0".repeat(64), appVersion = "0.9.9-rc1", appVersionCode = 990)
+        val CONFIGURATION = PanelAssistantVoiceConfiguration(
+            enabled = true,
+            wakeWords = listOf(
+                PanelAssistantWakeWord("okay_nabu", "Okay Nabu", listOf("en")),
+                PanelAssistantWakeWord("hey_jarvis", "Hey Jarvis", listOf("en")),
+            ),
+            active = listOf("okay_nabu", "hey_jarvis"),
+            pipelines = mapOf("okay_nabu" to "", "hey_jarvis" to "pipe-b"),
+        )
+
+        fun frame(vararg samples: Int) = PcmFrame(ShortArray(samples.size) { samples[it].toShort() }, timestampNs = 0L)
+
+        fun JSONArray.toList(): List<Any> = List(length()) { get(it) }
+    }
+}
