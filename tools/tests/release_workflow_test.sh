@@ -862,7 +862,7 @@ printf 'APK Signature Scheme v4 fixture\n' > "$descriptor_case/dist/$apk_name.id
 (cd "$descriptor_case/dist" && sha256sum "$apk_name" > "$apk_name.sha256")
 keystore_b64=$(base64 -w 0 "$key_store")
 test_proof_step=$(sed \
-  "s/502bf38874682ff337f187022b904adbc3ab0b387fd7ceb4043ce722997273f3/$test_public_key_sha256/g" \
+  "s/4aa254accc4eb110a34452ef399fc463514a5edf90778b12bafb6276fca2539c/$test_public_key_sha256/g" \
   <<<"$proof_step")
 if (
   cd "$descriptor_case" || exit 1
@@ -991,7 +991,7 @@ fi
     bash <<<"$test_proof_step"
 ) > "$descriptor_case/restored-proof.log" 2>&1
 test_final_step=$(sed \
-  "s/502bf38874682ff337f187022b904adbc3ab0b387fd7ceb4043ce722997273f3/$test_public_key_sha256/g" \
+  "s/4aa254accc4eb110a34452ef399fc463514a5edf90778b12bafb6276fca2539c/$test_public_key_sha256/g" \
   <<<"$final_step")
 if (
   cd "$descriptor_case" || exit 1
