@@ -61,8 +61,11 @@ jobs:
             exit 1
           fi
           if [ "$GITHUB_EVENT_NAME" = push ]; then
+            # checkout already fetched refs/heads/* with its own credentials; this refresh runs
+            # unauthenticated by contract, so an unreachable origin falls back to that ref.
             git fetch --no-tags origin \
-              '+refs/heads/main:refs/remotes/origin/main'
+              '+refs/heads/main:refs/remotes/origin/main' \
+              || echo "::warning::Could not refresh origin/main anonymously; using refs/remotes/origin/main from checkout."
             if ! git merge-base --is-ancestor "$source_commit" refs/remotes/origin/main; then
               echo "::error::Release tag $RELEASE_TAG points to $source_commit, which is not on origin/main."
               exit 1
@@ -237,8 +240,11 @@ jobs:
             exit 1
           fi
           if [ "$GITHUB_EVENT_NAME" = push ]; then
+            # checkout already fetched refs/heads/* with its own credentials; this refresh runs
+            # unauthenticated by contract, so an unreachable origin falls back to that ref.
             git fetch --no-tags origin \
-              '+refs/heads/main:refs/remotes/origin/main'
+              '+refs/heads/main:refs/remotes/origin/main' \
+              || echo "::warning::Could not refresh origin/main anonymously; using refs/remotes/origin/main from checkout."
             if ! git merge-base --is-ancestor "$source_commit" refs/remotes/origin/main; then
               echo "::error::Release tag $RELEASE_TAG points to $source_commit, which is not on origin/main."
               exit 1
