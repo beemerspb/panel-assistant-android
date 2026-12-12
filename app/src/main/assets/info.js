@@ -619,7 +619,7 @@ function refreshScreenshot(card){
 }
 function showAndRefreshScreenshot(card,cachedUrl){
  var im=card&&card.querySelector('img');if(!im)return;
- if(!im.getAttribute('src')&&cachedUrl){if(document.body.hasAttribute('data-ui-relay'))showCachedScreenshot(card,cachedUrl);else im.src=cachedUrl;}
+ if(!im.getAttribute('src')&&/^(?:https?:\/\/[^\/\s"'<>]+)?api\/v1\/screenshot\.png\?cached=[0-9a-f]{64}$/.test(cachedUrl||'')){if(document.body.hasAttribute('data-ui-relay'))showCachedScreenshot(card,cachedUrl);else im.src=cachedUrl;}
  card.style.display='';refreshScreenshot(card);scheduleDashboardColumnAlignment();
 }
 // In the sidebar only the transport reaches the panel, so the last capture comes through it, by its id, as the
