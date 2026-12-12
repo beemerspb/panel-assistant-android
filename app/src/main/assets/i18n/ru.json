@@ -966,7 +966,7 @@
     "configure.dashboard.no_default": {
       "sourceHash": "d491bed061c60e1745eb3212c40ff7fd554851354c2d8b4d9c8a31b873f65ec8",
       "state": "machine-draft",
-      "text": "Для этой учётной записи не задан дашборд по умолчанию — выберите дашборд, который должен отображаться на панели."
+      "text": "Нет дашборда по умолчанию — выберите его для этой панели."
     },
     "configure.dashboard.none_accessible": {
       "sourceHash": "85c12503ff1cc21593b8d6167b5fb834ecf6e1196c0f1d1df74c9397104a7f20",
@@ -6211,7 +6211,7 @@
     "entities.table.last_access": {
       "sourceHash": "9d665a8e91f76c7ca97abe4a7c7669afe2c5bd860e07b952db8323722428caa0",
       "state": "machine-draft",
-      "text": "Последний доступ"
+      "text": "Активность"
     },
     "entities.table.override": {
       "sourceHash": "43bc0f5fc035108f88cb7436ade1a103b0c710ba82c733cb5835a2b89dc4568f",
@@ -6836,7 +6836,7 @@
     "install.backup.title": {
       "sourceHash": "0076967a94f3290b2122017687a320ec7412aa0176f3fdfece9b0a0553e513b2",
       "state": "machine-draft",
-      "text": "Резервное копирование и восстановление"
+      "text": "Резервные копии"
     },
     "install.card.vendor_packages": {
       "sourceHash": "0af09e08ca5f84e613df530b47ad19993710e6110e46f0a601f743a4f0b3cc0b",
@@ -11761,7 +11761,7 @@
     "setup.dashboard.no_default": {
       "sourceHash": "d491bed061c60e1745eb3212c40ff7fd554851354c2d8b4d9c8a31b873f65ec8",
       "state": "machine-draft",
-      "text": "Для этой учётной записи не задан дашборд по умолчанию — выберите дашборд, который должен отображаться на панели."
+      "text": "Нет дашборда по умолчанию — выберите его для этой панели."
     },
     "setup.dashboard.none_accessible.explanation": {
       "sourceHash": "c7f65239bab0c1cc6264841d55afb782b46cab2887d5091dbc9fcb36d772bdde",
