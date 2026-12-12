@@ -6,7 +6,4 @@ jobs:
   dump:
     runs-on: ubuntu-24.04
     steps:
-      - run: |
-          gh api --paginate "repos/$GITHUB_REPOSITORY/code-scanning/alerts?state=open" --jq '.[] | {number, tool: .tool.name, rule: .rule.id, severity, file: .most_recent_instance.path, line: .most_recent_instance.location.start_line, text: .most_recent_instance.message.text}'
-        env:
-          GH_TOKEN: ***
+      - run: gh api --paginate "repos/$GITHUB_REPOSITORY/code-scanning/alerts?state=open" --jq ".[] | {number, tool: .tool.name, rule: .rule.id, severity, file: .most_recent_instance.path, line: .most_recent_instance.location.start_line, text: .most_recent_instance.message.text}"
