@@ -2,10 +2,12 @@
 
 The full notes for every release and pre-release, from 1.0.0 on, are on [panel-assistant.io](https://panel-assistant.io/go/release-notes). Each section here is a short summary with a link to them; earlier sections are the full notes as they were released.
 
-## Fork 1.0.8 - unreleased
+## v1.0.8 - 2026-12-12
 
-Independent fork build. Releases are served from this repository and signed with our own key.
-Russian is a full release locale. Ukrainian support has been removed from the app and tooling.
+The fork release. Updates are served and signed by this repository on our own signing key.
+Full Russian interface: app catalogues, native resources and the Home Assistant integration.
+Ukrainian support is removed from the app and tooling; Russian is now the automatic locale
+for Russian signals.
 
 ## v1.0.7 - 2026-12-03
 

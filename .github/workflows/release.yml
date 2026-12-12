@@ -22,7 +22,7 @@ permissions:
 env:
   RELEASE_TAG: ${{ inputs.release_tag || github.ref_name }}
   # One definition for every URL this workflow emits in the release body.
-  RELEASE_REPOSITORY: panel-assistant/android
+  RELEASE_REPOSITORY: ${{ github.repository }}
 
 # Tag publication and manual validation retain independent results, including
 # while pending. A trial for a tag cannot replace that tag's publication run.
