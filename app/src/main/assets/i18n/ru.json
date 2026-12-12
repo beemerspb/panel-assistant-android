@@ -956,42 +956,42 @@
     "configure.dashboard.group_ha": {
       "sourceHash": "3fc2a7583aa9e04b174dc19dc792089a3bd00e4e1d1081077f2a2904f566462b",
       "state": "machine-draft",
-      "text": "Панели Home Assistant"
+      "text": "Дашборды Home Assistant"
     },
     "configure.dashboard.group_yours": {
       "sourceHash": "1eae7261ac3538d5d912509465916c3a33d7fad19970a0ce27d53c37ba115203",
       "state": "machine-draft",
-      "text": "Ваши панели"
+      "text": "Ваши дашборды"
     },
     "configure.dashboard.no_default": {
       "sourceHash": "d491bed061c60e1745eb3212c40ff7fd554851354c2d8b4d9c8a31b873f65ec8",
       "state": "machine-draft",
-      "text": "Для этой учётной записи не задана панель по умолчанию — выберите панель для отображения."
+      "text": "Для этой учётной записи не задан дашборд по умолчанию — выберите дашборд, который должен отображаться на панели."
     },
     "configure.dashboard.none_accessible": {
       "sourceHash": "85c12503ff1cc21593b8d6167b5fb834ecf6e1196c0f1d1df74c9397104a7f20",
       "state": "machine-draft",
-      "text": "У этой учётной записи нет доступа к панелям. Создайте панель или предоставьте доступ в Home Assistant."
+      "text": "У этой учётной записи нет доступа к дашбордам. Создайте дашборд или предоставьте доступ в Home Assistant."
     },
     "configure.dashboard.path_help": {
       "sourceHash": "70983ce0dd46a73e6a903ce96411af18990bab0dfa39e1878a9ae81e91c07689",
       "state": "machine-draft",
-      "text": "Путь в этом Home Assistant, начинающийся с панели из списка выше."
+      "text": "Путь в этом Home Assistant, начинающийся с дашборда из списка выше."
     },
     "configure.dashboard.path_invalid": {
       "sourceHash": "44e97a76f2ba646917a08ea5e9b8ea2a25029bb30b73d0d9094d201f49d8afdc",
       "state": "machine-draft",
-      "text": "Введите путь к панели, например /dashboard-name/tab-name."
+      "text": "Введите путь к дашборду, например /dashboard-name/tab-name."
     },
     "configure.dashboard.path_label": {
       "sourceHash": "08e0f39c31b74ee65647b268f819ae96f3669dc62daa2345760e91b396585937",
       "state": "machine-draft",
-      "text": "Путь к панели"
+      "text": "Путь к дашборду"
     },
     "configure.dashboard.path_not_visible": {
       "sourceHash": "7464a115e40c5a97c3999bdc9f2dbf984f4298a406b10766470f28e15667bcae",
       "state": "machine-draft",
-      "text": "{path} недоступен для учётной записи Home Assistant этой панели — будет использована панель по умолчанию, пока она не появится."
+      "text": "{path} недоступен для учётной записи Home Assistant этой панели — будет использоваться дашборд по умолчанию, пока он не появится."
     },
     "configure.descriptions": {
       "sourceHash": "bfdc0de709bad8dae81cdf3af8d97f1d6e5b2510af3c97befd5efdf06d144e3b",
@@ -1306,7 +1306,7 @@
     "configure.group.dashboard": {
       "sourceHash": "67b696468610b879ed7f224dbf6b0861f27e39d20454cb9d7af1ec52d3e5eeaa",
       "state": "machine-draft",
-      "text": "Панель управления"
+      "text": "Дашборд"
     },
     "configure.group.diagnostics": {
       "sourceHash": "268f14bbfe119c1e92150583af960a086d7db9619a097f8aa72ff6779842f610",
@@ -1786,7 +1786,7 @@
     "configure.proximity.setup.calibrating": {
       "sourceHash": "75d438381e9d85bdd584191775d18b2ae670fe38a94c2a18015ad1c56e779b36",
       "state": "machine-draft",
-      "text": "Настройка выполняется на панели"
+      "text": "Настройка идёт на панели"
     },
     "configure.proximity.setup.cancel": {
       "sourceHash": "c17bac18b5a6250d0f1b9919516de8d9f155d87af5e80d2ffd30d799bad0102e",
@@ -1991,7 +1991,7 @@
     "configure.renderer.clear_storage_help": {
       "sourceHash": "de5965dc388b46e57b80e0069a3ab9883397d841ca82c47787e9107978378b3b",
       "state": "machine-draft",
-      "text": "Очистить кэш дашборда. Авторизация сохранится."
+      "text": "Очистить кэш дашборда. Вход сохранится."
     },
     "configure.renderer.clearing": {
       "sourceHash": "9a81378b00d70e669413ed91a709d5b23dd10a3f2d38cb15243bdc97dccb2ac6",
@@ -2056,7 +2056,7 @@
     "configure.setup.strategy_allowed.body": {
       "sourceHash": "775e7bde2d357258f45f814e974079a72d8e907dfd0678208bc0685908dd0cc9",
       "state": "machine-draft",
-      "text": "Home Assistant строит панель по стратегии. Проверка обнаружения сущностей разрешена, поэтому отображаются только карточки подписанных сущностей."
+      "text": "Home Assistant строит дашборд этой панели по стратегии. Проверка обнаружения сущностей разрешена, поэтому отображаются только карточки сущностей из подписки."
     },
     "configure.setup.strategy_allowed.link": {
       "sourceHash": "c3629676fb6496523dd491e6e5f55ab7984b33f995b74d33e023007d17c4ba53",
@@ -2066,7 +2066,7 @@
     "configure.setup.strategy_allowed.title": {
       "sourceHash": "4eb6bbaee2e66e0cb133be770b21c244e29992602a99e52c62c4848f66dfc315",
       "state": "machine-draft",
-      "text": "Некоторые карточки панели могут отсутствовать."
+      "text": "Некоторые карточки дашборда могут отсутствовать."
     },
     "configure.state.active": {
       "sourceHash": "96879611650f80a81392a52e0db9b0237669087c4518e1c130e541a505e0eeef",
@@ -2136,7 +2136,7 @@
     "configure.validation.invalid": {
       "sourceHash": "0777a1e67635c2883095675c05a9cbc18ff3d9649867f6105e9e77a580cd7655",
       "state": "machine-draft",
-      "text": "Недопустимое значение: {label}."
+      "text": "Значение {label} недопустимо."
     },
     "configure.validation.range": {
       "sourceHash": "054c9181365746dd56b7fd3565f1e9a019456a996732f3d0caff9184baa22585",
@@ -2151,7 +2151,7 @@
     "configure.voice.configure_wake_word_first": {
       "sourceHash": "29db9e0656abb9d76014f07d2f3faac2ece244b4b3e8c217ae984de03ab4aff8",
       "state": "machine-draft",
-      "text": "Сначала настройте слово активации выше."
+      "text": "Сначала настройте кодовое слово выше."
     },
     "configure.voice.download_author": {
       "sourceHash": "c63374c54075c2ecffba6bcf2f66b9b829822e5ef9dd82d4fa9033583317fece",
@@ -2186,7 +2186,7 @@
     "configure.voice.download_wake_word": {
       "sourceHash": "ea004f814363c9d3dda271e678c42465cef574f6c505263e5e43547a3ea5d2ba",
       "state": "machine-draft",
-      "text": "Загрузить модель от сообщества"
+      "text": "Загрузить кодовое слово от сообщества"
     },
     "configure.voice.downloading": {
       "sourceHash": "f9ebcae88d5cec9f35c0fd8301af7fc0b7437c757890ef20296297adfc3e0ca9",
@@ -2216,7 +2216,7 @@
     "configure.voice.import_guide": {
       "sourceHash": "5a8bf4330ceea02e5f36f113f6beac65fbf27c8ac589ac557dcfed326d559913",
       "state": "machine-draft",
-      "text": "Как обучить собственное слово активации"
+      "text": "Как обучить собственное кодовое слово"
     },
     "configure.voice.import_help": {
       "sourceHash": "4f5fb189552c28937a37b6125ac56114733f4d41c102b12d39ade8ed4dea00ff",
@@ -2231,7 +2231,7 @@
     "configure.voice.import_wake_word": {
       "sourceHash": "67ca4b530450a4ac62a77d2916c15496edc7a423f82f7639dd6ff386eddee540",
       "state": "machine-draft",
-      "text": "Импорт слова активации"
+      "text": "Импорт кодового слова"
     },
     "configure.voice.microphone_absent": {
       "sourceHash": "4de4b6204ee7bace69a84ce679fa1b1d918a717fd4d7045ae0854ebcca6cd84f",
@@ -2316,7 +2316,7 @@
     "configure.voice.tuning.level_idle": {
       "sourceHash": "d62fc74ddc63bc5af6ef69f6cc1e4b33e9c228c411873e8fb30bb5aa0f3b7f74",
       "state": "machine-draft",
-      "text": "Уровень отображается во время измерения. Микрофон активен для детекции слова-активатора."
+      "text": "Уровень отображается во время измерения. Микрофон активен для детекции кодового слова."
     },
     "configure.voice.tuning.level_show": {
       "sourceHash": "52a8a0ca49e53fddc21e04bb2c999c4b9ea373adb99622150ca9bd92eba86168",
@@ -2386,7 +2386,7 @@
     "configure.voice.tuning.review_far": {
       "sourceHash": "0c147070d32d765a6e3e2ce0904026392f665ff26f7cdc6af80867e5e4e885b2",
       "state": "machine-draft",
-      "text": "Громкость слова активации ниже порога. Переместите панель или измените источник звука; усиление не поможет."
+      "text": "Громкость кодового слова ниже порога. Переместите панель или измените источник звука; усиление не поможет."
     },
     "configure.voice.tuning.review_gain": {
       "sourceHash": "53c01141f3cbff88c8940ff2e2c79b0bdd957d924629c4a90284981a18bfa9a8",
@@ -2401,7 +2401,7 @@
     "configure.voice.tuning.review_high": {
       "sourceHash": "9d83757d14dc007f12cd181d2f2d6022f6080045a019e9e4dff08dd82027d442",
       "state": "machine-draft",
-      "text": "Слово активации близко к порогу, но не всегда срабатывает. Повысьте чувствительность."
+      "text": "Кодовое слово близко к порогу, но не всегда срабатывает. Повысьте чувствительность."
     },
     "configure.voice.tuning.review_loud_gain": {
       "sourceHash": "ba094f0c93cef42ab69cb0e827b7c99e0f8d571f66fe8772d28159a176e7e86e",
@@ -2416,7 +2416,7 @@
     "configure.voice.tuning.review_ok": {
       "sourceHash": "0725fa9b253bdd2b6e4b83ea576347d5f903839e21259ee434d3e388974f3fa1",
       "state": "machine-draft",
-      "text": "Ключевая фраза срабатывала надёжно."
+      "text": "Кодовое слово срабатывало надёжно."
     },
     "configure.voice.tuning.review_quiet_gain": {
       "sourceHash": "0467aab7595217eb71b5aa0f6191ad3175f608bdf83329d016ae9e9303a39d84",
@@ -2426,7 +2426,7 @@
     "configure.voice.tuning.review_sensitivity": {
       "sourceHash": "4eb950ccacc1e72f001d4e076c1ddf25d34265e99472d2b1b2da668b09f8dc77",
       "state": "machine-draft",
-      "text": "Чувствительность: {value}"
+      "text": "Чувствительность кодового слова: {value}"
     },
     "configure.voice.tuning.review_source": {
       "sourceHash": "72603789df53fc08c6f8a8abb442a37e4c2ba07b63a5913a5e6ea2a5e1d27ec1",
@@ -2526,12 +2526,12 @@
     "configure.voice.tuning.wake_note": {
       "sourceHash": "658688632ea9260bfc99c6db706af7adb2c2d32e2fb6065aba6c56e5943b1b8e",
       "state": "machine-draft",
-      "text": "Во время теста панель считаетWake word, не отвечая на него."
+      "text": "Во время теста панель считает кодовое слово, не отвечая на него."
     },
     "configure.voice.tuning.wake_running": {
       "sourceHash": "952b2032681cafd571dea5f73f60fb68e9235026d80c2274f8e7e7136fc16b46",
       "state": "machine-draft",
-      "text": "Скажите Wake word. Лучший балл {peak}, требуется {cutoff}; услышано {fired} раз; осталось {seconds} с."
+      "text": "Скажите кодовое слово. Лучший балл {peak}, требуется {cutoff}; услышано {fired} раз; осталось {seconds} с."
     },
     "configure.voice.tuning.wake_stop": {
       "sourceHash": "1317e849e8d38e3a61635ef65ce32237a69e6c3e959c9122efe425155690a071",
@@ -2541,12 +2541,12 @@
     "configure.voice.tuning.wake_test": {
       "sourceHash": "3c7d169c2e1ecea2e9621a62e34df39f1a94b1edb9426a6fced1bd7fa37681f1",
       "state": "machine-draft",
-      "text": "Тест Wake word"
+      "text": "Тест кодового слова"
     },
     "configure.voice.tuning.wake_waiting": {
       "sourceHash": "be2bc602f2bb7382e5109e60fac5ab321addf511619a8a1175cf4f6091284d7f",
       "state": "machine-draft",
-      "text": "Скажите Wake word. Ожидание оценки; осталось {seconds} с."
+      "text": "Скажите кодовое слово. Ожидание оценки; осталось {seconds} с."
     },
     "configure.zigbee.already_joined": {
       "sourceHash": "0db7f81371f05fcfbc9a6507fd43e5666ee10bad28d337a85635d78d7264fc63",
@@ -2651,12 +2651,12 @@
     "dashboard.banner.auth_rejected.explanation": {
       "sourceHash": "e414f00aea1c8c8d9ac8a59a1fa6902c8fca809a1ad9990d1bed61898c4d8e96",
       "state": "machine-draft",
-      "text": "сохранённые учётные данные отклонены, повторные попытки остановлены (инструкции по исправлению на панели). Используйте вход через браузер на"
+      "text": "сохранённые учётные данные отклонены, дашборд прекратил повторные попытки (инструкции по исправлению показываются на панели). Используйте вход через браузер на"
     },
     "dashboard.banner.auth_rejected.reload_suffix": {
       "sourceHash": "ac2f4f87a33bda1c9d97387ce8d5ba0f27926025bd37ca5ce0a7d396fc5008c0",
       "state": "machine-draft",
-      "text": "панель перезагрузится автоматически при изменении учётных данных."
+      "text": "дашборд перезагрузится автоматически при изменении учётных данных."
     },
     "dashboard.banner.auth_rejected.title": {
       "sourceHash": "9fb8291c15b7f5ed04e8c99d9c63419c732ec377adf5f7bdad4ea59f85170b78",
@@ -2696,7 +2696,7 @@
     "dashboard.banner.companion_url.summary_one": {
       "sourceHash": "56203c170dac72c1625b265579265ec88a750300873d2accad41690efe1e0a0f",
       "state": "machine-draft",
-      "text": "({count} сервер) — панель может не загрузиться из-за"
+      "text": "({count} сервер) — дашборд может не загрузиться из-за"
     },
     "dashboard.banner.companion_url.title": {
       "sourceHash": "c919755118a3442bc3fed461d142cd7e575a4289d3a5c9f8a044e7a679044c86",
@@ -2796,7 +2796,7 @@
     "dashboard.banner.webview_old.explanation": {
       "sourceHash": "ff191e5d689ffb361fc76cbffb902c16185f7355b227ddccb705d42aed4b54f1",
       "state": "machine-draft",
-      "text": "панель Home Assistant может отображаться некорректно или быть пустой."
+      "text": "дашборд Home Assistant может отображаться некорректно или быть пустым."
     },
     "dashboard.banner.webview_old.target": {
       "sourceHash": "d145b2299c214056f667aaa46ed712ccad5275e9e75eb57223bde1ff2ca7b21d",
@@ -3226,7 +3226,7 @@
     "dashboard.camera.watchers.streaming": {
       "sourceHash": "52c5073dc7077b9b8690d6b29f8e1601d78e75726863511203273f255040d078",
       "state": "machine-draft",
-      "text": "{watching}, {count} транслируют"
+      "text": "{watching}, {count} в эфире"
     },
     "dashboard.capability.hardware_buttons": {
       "sourceHash": "4acca9a71cd750ae7a450792591c91856a5483473ab2a9ca5d6c52366b3fc99b",
@@ -3416,7 +3416,7 @@
     "dashboard.capability.note.needs_su_or_helper": {
       "sourceHash": "4e9c9b45a00e9db3c69382330e119f40fa835bd7898b1abb0b3077df5ac65e0f",
       "state": "machine-draft",
-      "text": "требуется su или демон-помощник"
+      "text": "нужен su или демон-помощник"
     },
     "dashboard.capability.note.needs_write_settings": {
       "sourceHash": "5356e1ca4a3a487fb59a9181ed108a1077e53887e3a521aec59c47c3f89da8ef",
@@ -3756,7 +3756,7 @@
     "dashboard.controls.unavailable": {
       "sourceHash": "23b08e93ff70b56bc7f1414f564d98196c64ccf6c6e8d19cdccd3059e21c2f6e",
       "state": "machine-draft",
-      "text": "Недоступно при загрузке панели"
+      "text": "Недоступно при загрузке дашборда"
     },
     "dashboard.diagnostics_dump.explanation": {
       "sourceHash": "d6301b1bff4840ec7fc5c53bd52cff5bcbd29b94cae72db0d4500e9e96639efc",
@@ -4516,7 +4516,7 @@
     "dashboard.runtime.camera.stream_url": {
       "sourceHash": "d3f3db923f7d17d1a473967e4cf23654596c890df0926f8f8fff90363e68dffd",
       "state": "machine-draft",
-      "text": "поток по адресу {url} (не для этой панели)"
+      "text": "поток по адресу {url} (не для собственного дашборда панели)"
     },
     "dashboard.runtime.database.on_disk": {
       "sourceHash": "76ece6574f88f5736843495cc337b68ae23178a21b35fbe4fb8810470bd85081",
@@ -5316,7 +5316,7 @@
     "entities.disabled.body": {
       "sourceHash": "8d35d3cde0d347fb97487543bfb8c0c20af1c59d78b670b8f92381860aacdb71",
       "state": "machine-draft",
-      "text": "Включите {setting} в {configure} → {dashboard} при использовании встроенного рендера."
+      "text": "Включите {setting} в {configure} → {dashboard} при использовании встроенного рендерера."
     },
     "entities.disabled.title": {
       "sourceHash": "3db0d66bd72cf3128b18ff59bae034b5c0a982d1d78dd696caedb6dfa1edd02a",
@@ -5326,12 +5326,12 @@
     "entities.dynamic.body": {
       "sourceHash": "b71078752a0fda1c44508c52871014086acdfd547b2ea28da0bb0be8c02e005f",
       "state": "machine-draft",
-      "text": "Эти выражения не являются ошибками конфигурации. Измените состояние соответствующей панели, чтобы наблюдение во время выполнения выявило конкретные ID сущностей. Шаблоны, которые Home Assistant рендерит на сервере, такие как {{ ... }} и {% ... %}, вычисляются до того, как панель их увидит, поэтому изменение состояния никогда не раскроет читаемые ими сущности. Это и не требуется: Home Assistant отправляет отрендеренный результат через отдельную подписку, которую этот фильтр не затрагивает, поэтому таким сущностям ничего не нужно. Нужно добавлять вручную только те сущности, которые такой шаблон производит как ссылку на карточку."
+      "text": "Эти выражения не являются ошибками конфигурации. Измените состояние соответствующего дашборда, чтобы наблюдение во время выполнения выявило конкретные ID сущностей. Шаблоны, которые Home Assistant рендерит на сервере, такие как {{ ... }} и {% ... %}, вычисляются до того, как дашборд их увидит, поэтому изменение состояния никогда не раскроет читаемые ими сущности. Это и не требуется: Home Assistant отправляет отрендеренный результат через отдельную подписку, которую этот фильтр не затрагивает, поэтому таким сущностям ничего не нужно. Нужно добавлять вручную только те сущности, которые такой шаблон производит как ссылку на карточку."
     },
     "entities.dynamic.default_dashboard": {
       "sourceHash": "67b696468610b879ed7f224dbf6b0861f27e39d20454cb9d7af1ec52d3e5eeaa",
       "state": "machine-draft",
-      "text": "Панель"
+      "text": "Дашборд"
     },
     "entities.dynamic.source": {
       "sourceHash": "0e570ca6fabe24f94e52c1833f3ffd25567022beb826fa16891f3322051bc221",
@@ -5351,7 +5351,7 @@
     "entities.dynamic.unavailable": {
       "sourceHash": "97d2f9ead197e0a0f6d72fbc2ec76b03e1b3d7a5f90688459226ab29fc796c7c",
       "state": "machine-draft",
-      "text": "Проблемы конфигурации панели временно недоступны."
+      "text": "Проблемы конфигурации дашборда временно недоступны."
     },
     "entities.error.mutation_ownership_changed": {
       "sourceHash": "51a27bda55e91fb4c7c10831f0361f218210190aac463b96faec5b7b76d7b90f",
@@ -5391,7 +5391,7 @@
     "entities.filter.scan": {
       "sourceHash": "8edb4583e8d2ec8d230c75d2bcb7c5d325083faf3be88f8b0b05350bf55b4b21",
       "state": "machine-draft",
-      "text": "Сканировать панель сейчас"
+      "text": "Сканировать дашборд сейчас"
     },
     "entities.filter.title": {
       "sourceHash": "553c1e39d186ac8c3979ba327a650e28d17b9e3d1d00e1025c4a6a5071bae9d6",
@@ -5446,12 +5446,12 @@
     "entities.issue.bubble-card-runtime-coverage.summary": {
       "sourceHash": "f52c911e7ffca64cb85a6468cf6781106654795e91c81bf4fe91338c8d94fc1f",
       "state": "machine-draft",
-      "text": "Обнаружение сущностей Bubble Card зависит от покрытия дашборда"
+      "text": "Обнаружение сущностей Bubble Card: покрытие дашборда"
     },
     "entities.issue.button-card-dynamic-features.reason": {
       "sourceHash": "33565213a61df76f36e54baea1a468cf9c5fe5d166311e0b612a27c344b67dba",
       "state": "machine-draft",
-      "text": "Эти функции Button Card могут создавать зависимости, отсутствующие как статические entity ID в конфигурации панели."
+      "text": "Эти функции Button Card могут создавать зависимости, отсутствующие как статические entity ID в конфигурации дашборда."
     },
     "entities.issue.button-card-dynamic-features.recommendation": {
       "sourceHash": "aa0acc67b2b36ac03142f453db84a32bcb5e617f8e83e6ff83902d3c55560f6e",
@@ -5501,7 +5501,7 @@
     "entities.issue.decluttering-template-expansion.recommendation": {
       "sourceHash": "e66f036d5398b5e17550ef7db7a3c0f7ed182189e8d71f7d7577b49639d06e41",
       "state": "machine-draft",
-      "text": "Укажите зависимости явно и зафиксируйте каждую сущность, создаваемую шаблоном."
+      "text": "Укажите зависимости явно и зафиксируйте каждую сущность из шаблона."
     },
     "entities.issue.decluttering-template-expansion.summary": {
       "sourceHash": "577c853d33d7495cf113c9e8813b28b4763746cff05da594189337eabb46e66c",
@@ -5516,7 +5516,7 @@
     "entities.issue.default-broad.recommendation": {
       "sourceHash": "ee01905364ebf98329a8c55c886e5437838273b6eb78f464b5320cc42501932a",
       "state": "machine-draft",
-      "text": "Сузьте селектор с помощью области, этажа, метки, шаблона сущности или явного списка сущностей."
+      "text": "Сузьте селектор с помощью области, этажа, метки, шаблона или явного списка сущностей."
     },
     "entities.issue.default-unbounded.reason": {
       "sourceHash": "82a4eeff8f306907cd156b2847f430a0801bcb6b05b669c47879476497494fda",
@@ -5551,7 +5551,7 @@
     "entities.issue.ignore": {
       "sourceHash": "ce23f81f852dcb0da169baedd751ff559b6aa05f9f40ff83b5e431d389361844",
       "state": "machine-draft",
-      "text": "Игнорировать потенциальные сущности и продолжить"
+      "text": "Игнорировать сущности и продолжить"
     },
     "entities.issue.ignore_confirm": {
       "sourceHash": "67413638e256350b1b2523684e53c746d79e9ca69729a04598065bc78e18d4ce",
@@ -5661,7 +5661,7 @@
     "entities.issue.selector-total-budget.recommendation": {
       "sourceHash": "6d361987a0367d900941e123f4c0dba8d970f90f042d6cb79d77367364f5ba44",
       "state": "machine-draft",
-      "text": "Сузьте селекторы панели, чтобы совокупный набор сущностей не превышал лимит."
+      "text": "Сузьте селекторы дашборда, чтобы совокупный набор сущностей не превышал лимит."
     },
     "entities.issue.selector-total-budget.summary": {
       "sourceHash": "b9b9031818790fa57e332221654ebb7128f3110f15825ee9040bdd50153d8446",
@@ -5711,7 +5711,7 @@
     "entities.issue.streamline-runtime-coverage.summary": {
       "sourceHash": "37938fd6140133ef9a24e412e7c7d2ab94afaa014b8ba48e9b1a4df9dd66a4c2",
       "state": "machine-draft",
-      "text": "Обнаружение сущностей Streamline зависит от покрытия панели"
+      "text": "Обнаружение сущностей Streamline: покрытие дашборда"
     },
     "entities.issue.suggested_edit": {
       "sourceHash": "17f08ab889b9f97f3633228988c4e1d939458e52a181d5cc4f9f78475ce13d70",
@@ -5741,12 +5741,12 @@
     "entities.issues.checking": {
       "sourceHash": "79c9c5e94080183d8c7d87f52ce70be165130b5dffe781db9659e31cece0a515",
       "state": "machine-draft",
-      "text": "Проверка конфигурации панели…"
+      "text": "Проверка конфигурации дашборда…"
     },
     "entities.issues.rescan": {
       "sourceHash": "a6373efa0c0388c76fbfaff8c85718c444fd22dd8cc9667c3cd02aabc7f84786",
       "state": "machine-draft",
-      "text": "Повторное сканирование после редактирования дашборда"
+      "text": "Сканировать заново"
     },
     "entities.issues.summary.allowed.one": {
       "sourceHash": "0fc5ba0d68061746d736429945aa2cb8c7ec0f63fc715d220ff9e4618a369cca",
@@ -5761,22 +5761,22 @@
     "entities.issues.summary.blocking.one": {
       "sourceHash": "1ed24d833a9feffcd89e12012907cfbea22abcb1f3ccfb9245a0257ddc2029e1",
       "state": "machine-draft",
-      "text": "{count} проверка требует проверки перед автоматическим изменением подписки на сущности. Дашборд и текущая подписка продолжают работать."
+      "text": "{count} проверка требует просмотра перед автоматическим изменением подписки на сущности. Дашборд и текущая подписка продолжают работать."
     },
     "entities.issues.summary.blocking.other": {
       "sourceHash": "0e6a436a7951f68a9e48943e5c0fa5174c889d4bbac1b837f8edb99e9bf4a45e",
       "state": "machine-draft",
-      "text": "{count} проверок требуют просмотра перед тем, как автообновления смогут изменить подписку на сущности. Панель и текущая подписка продолжают работать."
+      "text": "{count} проверок требуют просмотра перед тем, как автообновления смогут изменить подписку на сущности. Дашборд и текущая подписка продолжают работать."
     },
     "entities.issues.summary.blocking_allowed.one": {
       "sourceHash": "50df7415c958b6dc777ca19c433e4cfc0bfb40379d9a0e66dd5c757fd459fb87",
       "state": "machine-draft",
-      "text": "{count} проверка требует проверки перед автоматическим изменением подписки на сущности · {allowed} ранее разрешено. Панель и текущая подписка продолжают работать."
+      "text": "{count} проверка требует просмотра перед автоматическим изменением подписки на сущности · {allowed} ранее разрешено. Дашборд и текущая подписка продолжают работать."
     },
     "entities.issues.summary.blocking_allowed.other": {
       "sourceHash": "f2a1fd998a48a160086d8fa2e5914f6332e5d946e87caeb217abba365bffada3",
       "state": "machine-draft",
-      "text": "{count} проверок требуют проверки перед автоматическим изменением подписки на сущности · {allowed} ранее разрешено. Дашборд и текущая подписка продолжают работать."
+      "text": "{count} проверок требуют просмотра перед автоматическим изменением подписки на сущности · {allowed} ранее разрешено. Дашборд и текущая подписка продолжают работать."
     },
     "entities.issues.summary.none": {
       "sourceHash": "05a5b6f12c6303c5122d17dc97804b4228a70a7a6555cd25d60b1cc1eb81b2da",
@@ -5796,7 +5796,7 @@
     "entities.issues.title": {
       "sourceHash": "eb4e09bf32f157bcec74907fe18323558be077e4b7c7c0ac3a6f3697f2a46abb",
       "state": "machine-draft",
-      "text": "Совместимость обнаружения сущностей"
+      "text": "Совместимость обнаружения"
     },
     "entities.override.exclude_confirm": {
       "sourceHash": "d0ab4e63729c4a23af1b6d0645a61fa9b04070790957b396dea1c56e451ec94b",
@@ -5841,7 +5841,7 @@
     "entities.policy.runtime": {
       "sourceHash": "6451de60e846286045878311b2bdaedeb2d3cc35eaa12e47daa449d547f2f383",
       "state": "machine-draft",
-      "text": "Добавить отсутствующие сущности, доступные через hass.states"
+      "text": "Добавлять отсутствующие сущности из hass.states"
     },
     "entities.policy.static": {
       "sourceHash": "ab548e1a8d2f9568a455bfebdc0b65ecd7dd593c4e850ab62116c4d54223c298",
@@ -5851,7 +5851,7 @@
     "entities.reason.config": {
       "sourceHash": "311816e83e03c9f7385ff897bb2ab989cba37bd9d410e78ef8e7ed39b09e8a6c",
       "state": "machine-draft",
-      "text": "Конфигурация панели"
+      "text": "Конфигурация дашборда"
     },
     "entities.reason.excluded": {
       "sourceHash": "9f4bdac47fa754937eb5f19eefba0569a835ee83e7b721eb6ebd76577cf1011b",
@@ -5931,12 +5931,12 @@
     "entities.scan.blocked.one": {
       "sourceHash": "03419581172c169e5d109b2d8d4a2c95e69c824ee077ae4a678703cad540ef24",
       "state": "machine-draft",
-      "text": "Сканирование завершено: требуется выбор для проверки безопасности обнаружения сущностей ({blocking}). Home Assistant и панель доступны; предыдущая подписка сохранена (кол-во сущностей: {stream_count})."
+      "text": "Сканирование завершено: требуется выбор для проверки безопасности обнаружения сущностей ({blocking}). Home Assistant и дашборд доступны; предыдущая подписка сохранена (кол-во сущностей: {stream_count})."
     },
     "entities.scan.blocked.other": {
       "sourceHash": "c7d400c1aba614c65e828a9c8b803646f29cf74f2475a1258f70874d6f387891",
       "state": "machine-draft",
-      "text": "Сканирование завершено: требуется выбор для {blocking} проверок безопасности обнаружения сущностей. Home Assistant и панель доступны; предыдущая активная подписка сохранена (кол-во сущностей: {stream_count})."
+      "text": "Сканирование завершено: требуется выбор для {blocking} проверок безопасности обнаружения сущностей. Home Assistant и дашборд доступны; предыдущая активная подписка сохранена (кол-во сущностей: {stream_count})."
     },
     "entities.scan.complete_changed": {
       "sourceHash": "ad27263e800e049ae4fc87cb4a2b4236c6bdc217d5dc695e9df392566c25ee40",
@@ -5966,7 +5966,7 @@
     "entities.scan.starting": {
       "sourceHash": "0ab493cdacacf82df6354a03cf5d142eae1f726a52aa8bd6a624ab4ce3a4cec6",
       "state": "machine-draft",
-      "text": "Сканирование каталога сущностей Home Assistant и панели; активная подписка изменится только если политика найдет другой набор."
+      "text": "Сканирование каталога сущностей Home Assistant и дашборда; активная подписка изменится только если политика найдёт другой набор."
     },
     "entities.scan.status_unavailable": {
       "sourceHash": "c3fa6d30fee125868b8fd0827d7c8bf632a2f7cb4320f4c4e81e2182f4ffc1e4",
@@ -6126,7 +6126,7 @@
     "entities.status.strategy_allowed": {
       "sourceHash": "7dd9184b9ea1dd56153da981907ac50a2a063e2cec62c51674c3a25fd465a1f4",
       "state": "machine-draft",
-      "text": "панель стратегии: сущности вне подписки не отображаются"
+      "text": "дашборд стратегии: сущности вне подписки не отображаются"
     },
     "entities.status.stream.one": {
       "sourceHash": "fab02429d470d355fdcfe09f2d67dbd0803c09cd93e27959ec1d38775949c141",
@@ -6216,7 +6216,7 @@
     "entities.table.override": {
       "sourceHash": "43bc0f5fc035108f88cb7436ade1a103b0c710ba82c733cb5835a2b89dc4568f",
       "state": "machine-draft",
-      "text": "Переопределение"
+      "text": "Замена"
     },
     "entities.table.period_tooltip": {
       "sourceHash": "1a82de57b7f3ed2e18f6f12276c4934b7e81d4aca0955bec5b84cd8dac795fba",
@@ -6231,7 +6231,7 @@
     "entities.table.review.note": {
       "sourceHash": "96035cee159d53cfff753798302c0d73e6ff3552be2aca08d4003359264efbbe",
       "state": "machine-draft",
-      "text": "Сущности текущего потока отсутствуют в Home Assistant, получают обновления без наблюдения как зависимости панели или закреплены вручную без использования этой панелью. Только для просмотра; ручное закрепление или исключение не удаляется автоматически — открепите здесь, чтобы убрать."
+      "text": "Сущности текущего потока отсутствуют в Home Assistant, получают обновления без наблюдения как зависимости дашборда или закреплены вручную, хотя дашборд их не использует. Только для просмотра; ручное закрепление или исключение не удаляется автоматически — открепите здесь, чтобы убрать."
     },
     "entities.table.review.short": {
       "sourceHash": "b6ebdcc3e50028da6dcfbf35b31253230c1c685e4ec86caa2219cd8672a6b0d9",
@@ -6261,7 +6261,7 @@
     "entities.table.suggested.title": {
       "sourceHash": "116d030af30a47c77e4b40b6783fbab3837e71cf38b5c7b3d5408ac7f9cd3831",
       "state": "machine-draft",
-      "text": "Рекомендуемые сущности панели"
+      "text": "Рекомендуемые сущности дашборда"
     },
     "install.apk.choose": {
       "sourceHash": "93bc2050724e81c543daf449e7bac462859143e1c137bbc254b2660661e4d9dc",
@@ -7041,7 +7041,7 @@
     "install.display.description": {
       "sourceHash": "5e97348c3ea77a0f8b232346421555ca377c5c4fc7b4f5dd286e938d87462a9b",
       "state": "machine-draft",
-      "text": "Экспериментально / R&D — оптимальные значения ещё не подобраны; экспериментируйте на свой риск. Позволяет настроить размер панели Home Assistant как в браузере на ПК. Плотность масштабирует весь макет (меньше dpi = больше контента); размер текста масштабирует текст WebView. Прошивка панели часто имеет значения, не соответствующие физическому экрану. Применяется мгновенно, сохраняется после перезагрузки; требует привилегированного доступа к панели."
+      "text": "Экспериментально / R&D — оптимальные значения ещё не подобраны; экспериментируйте на свой риск. Позволяет настроить размер дашборда Home Assistant как в браузере на ПК. Плотность масштабирует весь макет (меньше dpi = больше контента); размер текста масштабирует текст WebView. Прошивка панели часто поставляется с несогласованными значениями. Применяется мгновенно, сохраняется после перезагрузки; требует привилегированного доступа к панели."
     },
     "install.display.firmware_default": {
       "sourceHash": "49268b9bbeb39f9441dc4a28b46199dcb9f20572b8ca02a97c714be9e6396311",
@@ -7551,7 +7551,7 @@
     "install.presentation.status_builtin_renderer_retries_stopped": {
       "sourceHash": "c98ec8f9289f157190bd1a2f45f6dbcfde337bff8b1aa141061225645c01ec4b",
       "state": "machine-draft",
-      "text": "⛔ Встроенный рендерер прекратил повторные попытки из-за сбоев WebView. Обновите или восстановите System WebView, затем используйте «Перезагрузить панель» в навигации или «Перезагрузить» на вкладке Dashboard."
+      "text": "⛔ Встроенный рендерер прекратил повторные попытки из-за сбоев WebView. Обновите или восстановите System WebView, затем перезагрузите дашборд из панели навигации или командой «Обновить» на вкладке «Дашборд»."
     },
     "install.presentation.status_companion_probe_failed": {
       "sourceHash": "d568a904ee6683b88e612118bd29ef49ffdfe30ed6ecbcffcfe90193ceb77b14",
@@ -7561,7 +7561,7 @@
     "install.presentation.status_external_renderer_crash_loop": {
       "sourceHash": "dad7c93f5ccae7c6ef04af3da6af9e1d1cd257622e5040e2c6d8ee579d06aa9f",
       "state": "machine-draft",
-      "text": "⛔ Приложение Dashboard аварийно перезапускается — watchdog остановил перезапуск, чтобы избежать шторма перезагрузок. Переустановите или откатите приложение Dashboard или Home Assistant Companion, либо перезагрузите панель."
+      "text": "⛔ Приложение дашборда циклически падает — watchdog остановил перезапуск, чтобы избежать шторма перезагрузок. Переустановите или откатите приложение дашборда или Home Assistant Companion, либо перезагрузите панель."
     },
     "install.presentation.status_no_renderer": {
       "sourceHash": "44a5d66a4b690d54991c04796dc9988317c6cb239f200bd59f42f02c429d2073",
@@ -7611,7 +7611,7 @@
     "install.presentation.status_webview_old": {
       "sourceHash": "7059a4b3c081fbba7034c06238f4bd8e43158f6258078ac03f3f1a30a8740f83",
       "state": "machine-draft",
-      "text": "⚠ System WebView слишком стар ({current_engine}) — панель Home Assistant может отображаться пустой. Как и зачем обновлять (целевой Chromium {target_chromium}+)."
+      "text": "⚠ System WebView слишком стар ({current_engine}) — дашборд Home Assistant может отображаться некорректно или быть пустым. Как и зачем обновлять (целевой Chromium {target_chromium}+)."
     },
     "install.presentation.status_zigbee_contained": {
       "sourceHash": "927191599be07c441b61433ce2c9b4abed9d77c01da01bd861df7ac5cc5b84f3",
@@ -8181,7 +8181,7 @@
     "install.uninstall.root_unavailable": {
       "sourceHash": "7137e48e950d350e4fa1f3662dbc28ae2eeae9cdcfeb44667641d13fc08ea053",
       "state": "machine-draft",
-      "text": "Для удаления приложения нужен root — недоступно на этой панели."
+      "text": "Удаление приложения требует root — недоступно на этой панели."
     },
     "install.uninstall.tame_link": {
       "sourceHash": "77cf9a363c0fb1f0b9cc1bfe00c819a7abfa9cf339454950669e3f890c155bab",
@@ -8401,7 +8401,7 @@
     "oauth.callback.reload_may_be_needed": {
       "sourceHash": "4b4b7b8ab047d3e32f58824bb9e92f45928bfdf5a26e9c78615758b7f778d647",
       "state": "machine-draft",
-      "text": "Может потребоваться ручная перезагрузка панели."
+      "text": "Может потребоваться ручная перезагрузка дашборда."
     },
     "oauth.callback.stale": {
       "sourceHash": "453e015499c34d971376e4670845e3b60943c834fdd580b9731ff407b4352467",
@@ -10291,7 +10291,7 @@
     "runtime.mdns.unresponsive.one": {
       "sourceHash": "6fab2700d7e21ae092f454eb3fbe172f29cdf49f60827b5ca109ee92ea8c1394",
       "state": "machine-draft",
-      "text": "⚠ Обнаружение панелей (mDNS) не отвечает — автоматическое восстановление остановлено после {attempts} попытки ({reason_code}). Подключите панель к сети или перезапустите Panel Assistant."
+      "text": "⚠ Обнаружение панелей (mDNS) не отвечает — восстановление остановлено после {attempts} попытки ({reason_code}). Подключите панель к сети или перезапустите Panel Assistant."
     },
     "runtime.mdns.unresponsive.other": {
       "sourceHash": "09a443043b7c68887964adec02d812d20ae28e65149626da789193609f60e2b2",
@@ -10436,12 +10436,12 @@
     "runtime.renderer_recovery.builtin": {
       "sourceHash": "bc476654610027a8b8e863e827c6e4ff9fa487c2fbb40c4f8f7e1bdd0de24197",
       "state": "machine-draft",
-      "text": "Встроенный рендерер прекратил повторные попытки после сбоев WebView. Обновите или восстановите System WebView, затем используйте «Перезагрузить панель» в навигации или «Перезагрузить» на вкладке Dashboard."
+      "text": "Встроенный рендерер прекратил повторные попытки после сбоев WebView. Обновите или восстановите System WebView, затем перезагрузите дашборд из панели навигации или командой «Обновить» на вкладке «Дашборд»."
     },
     "runtime.renderer_recovery.external": {
       "sourceHash": "065bba7b903c3f1072e1c3d3008b809f3147884454fd6a7cfc657adf334d3f0e",
       "state": "machine-draft",
-      "text": "Приложение дашборда циклически падает — watchdog прекратил перезапуск для избежания шторма перезагрузок. Переустановите или откатите приложение дашборда/Companion, либо перезагрузите панель."
+      "text": "Приложение дашборда циклически падает — watchdog прекратил перезапуск, чтобы избежать шторма перезагрузок. Переустановите или откатите приложение дашборда/Companion, либо перезагрузите панель."
     },
     "runtime.zigbee.warning.contained": {
       "sourceHash": "6e8de43c99e2ed60105331fec9dabd1b895b543b5f6d0cc7c8104d179f3baa46",
@@ -10706,7 +10706,7 @@
     "settings.dark_mode.help": {
       "sourceHash": "dcda4e8a160cdb194a9cee3935a90371253c3c2c025a64e8ed23957811d00bee",
       "state": "machine-draft",
-      "text": "Темы для экранов Panel Assistant и схема дашборда по умолчанию на панелях без системного темного режима (Android 9 и старше).\n\nТема, выбранная в Home Assistant, переопределяет дашборд; этот веб-UI всегда следует настройкам браузера."
+      "text": "Темы для экранов Panel Assistant и схема дашборда по умолчанию на панелях без системного тёмного режима (Android 9 и старше).\n\nТема, выбранная в Home Assistant, переопределяет дашборд; этот веб-UI всегда следует настройкам браузера."
     },
     "settings.dark_mode.label": {
       "sourceHash": "9b7878aef90b527c22be169ed4ab97a5e216b6a1c719dc779883ef64eb85520b",
@@ -10841,7 +10841,7 @@
     "settings.dashboard_theme.help": {
       "sourceHash": "09e1c4fcbad52b076e8a08f9222843b1538587c75a10634f719195db11b17242",
       "state": "machine-draft",
-      "text": "Только для встроенного рендера.\n\n- **Следовать Home Assistant** оставляет выбор светлой/тёмной темы дашборда за Home Assistant. Если в Home Assistant выбрано «Авто», используется настройка этой панели: системная тема Android на Android 10 и новее или настройка «Тёмный режим» на Android 9 и старше. Тема из другого браузера не копируется.\n- **Тёмная** и **Светлая** выбирают тему на этой панели, даже если у пользователя Home Assistant на этой панели в профиле сохранены «Светлая» или «Тёмная»; сохранённый выбор не изменяется.\n- **Ambient** выбирает тёмную или светлую тему в зависимости от освещённости комнаты по данным модели автояркости, меняя её только после того, как комната остаётся темнее или светлее в течение минуты; требует включения автояркости и следует за Home Assistant до получения данных.\n\nИменованная тема Home Assistant с одним режимом выбирается самостоятельно. Возврат к «Следовать Home Assistant» возвращает выбор точно в исходное состояние."
+      "text": "Только для встроенного рендерера.\n\n- **Следовать Home Assistant** оставляет выбор светлой/тёмной темы дашборда за Home Assistant. Если в Home Assistant выбрано «Авто», используется настройка этой панели: системная тема Android на Android 10 и новее или настройка «Тёмный режим» на Android 9 и старше. Тема из другого браузера не копируется.\n- **Тёмная** и **Светлая** выбирают тему на этой панели, даже если у пользователя Home Assistant на этой панели в профиле сохранены «Светлая» или «Тёмная»; сохранённый выбор не изменяется.\n- **Ambient** выбирает тёмную или светлую тему в зависимости от освещённости комнаты по данным модели автояркости, меняя её только после того, как комната остаётся темнее или светлее в течение минуты; требует включения автояркости и следует за Home Assistant до получения данных.\n\nИменованная тема Home Assistant с одним режимом выбирается самостоятельно. Возврат к «Следовать Home Assistant» возвращает выбор точно в исходное состояние."
     },
     "settings.dashboard_theme.label": {
       "sourceHash": "bf3c175b44e9bb6505851bf08a6a0c9f30320a493a6cdff8af55e3cdb85c1e44",
@@ -10871,7 +10871,7 @@
     "settings.dashboard_zoom.summary": {
       "sourceHash": "ffca38a9cb226e6a7726957fdcb1ff0b2999887bed938e40573cdd3abc418106",
       "state": "machine-draft",
-      "text": "Масштаб браузера для панели."
+      "text": "Масштаб браузера для дашборда."
     },
     "settings.diag_boot.help": {
       "sourceHash": "c2def446a0798101bd52a56491c2a741ee0e71ada93bc7c42212f294b5911289",
@@ -11246,7 +11246,7 @@
     "settings.navbar_mode.help": {
       "sourceHash": "5a6df2f1452dcbc4734840f9f5cef12eacdb2ecb12bd2d00c3107b445a069d36",
       "state": "machine-draft",
-      "text": "Мягкая экранный панель навигации для панелей без собственной панели. **Native** оставляет навигацию на панели Android и ничего не рисует.\n\nСкрытие системных панелей Android из настройки полноэкранного режима встроенного рендерера или блокировки панели Android по-прежнему скрывает нативную панель."
+      "text": "Мягкая экранная панель навигации для панелей без собственной панели навигации. **Native** оставляет навигацию системной панели Android и ничего не рисует.\n\nСкрытие системных панелей Android из настройки полноэкранного режима встроенного рендерера или блокировки дашборда на Android по-прежнему скрывает нативную панель."
     },
     "settings.navbar_mode.label": {
       "sourceHash": "2fd20a36857a818323c2b8ff2d46809e566ad5e13f5e7f1ffb9f0750a82cbc83",
@@ -11256,7 +11256,7 @@
     "settings.navbar_mode.summary": {
       "sourceHash": "e9b0b88a61249c1cc28487059a0851afaf93717cbd41388bdb56d685812ea033",
       "state": "machine-draft",
-      "text": "Показывать мягкую панель навигации на панелях без собственной."
+      "text": "Показывать мягкую панель навигации там, где нет нативной."
     },
     "settings.network_adb.help": {
       "sourceHash": "790040eac2f14da7b21b6c1a5c74f5eaf84c8d80eb4eeddff3a4870f460082e0",
@@ -11506,7 +11506,7 @@
     "settings.voice_capture_rate.help": {
       "sourceHash": "7cc50a1993f880176e6e0821e3e5686ef047c65ce1b3ee5000c7108c5b9afe03",
       "state": "machine-draft",
-      "text": "Частота дискретизации, которую панель запрашивает у Android для записи. Аудио преобразуется в 16 kHz перед тем, как его услышат wake word и Assist.\n\n**Авто** использует частоту, указанную в профиле панели, или 16 kHz. Если Android отклоняет частоту, панель переключается на 16 kHz моно, чтобы не потерять звук."
+      "text": "Частота дискретизации, которую панель запрашивает у Android для записи. Аудио преобразуется в 16 kHz перед тем, как его услышат кодовое слово и Assist.\n\n**Авто** использует частоту, указанную в профиле панели, или 16 kHz. Если Android отклоняет частоту, панель переключается на 16 kHz моно, чтобы не потерять звук."
     },
     "settings.voice_capture_rate.label": {
       "sourceHash": "e73b8dec7d8808a3236570e2f91d1886de40faff74dd2d7623a2655d1e3d94c0",
@@ -11526,12 +11526,12 @@
     "settings.voice_enabled.summary": {
       "sourceHash": "d44107963fc54351bd582d47825aad5651566129424d90819e0b7c51a413e4e4",
       "state": "machine-draft",
-      "text": "Ожидание слова активации и отправка речи в Assist."
+      "text": "Ожидание кодового слова и отправка речи в Assist."
     },
     "settings.voice_mic_gain_db.help": {
       "sourceHash": "11daf40ebcb01e6a2b996011eb081e6f150b1e83d5d4aa877ba1c3fc3b089312",
       "state": "machine-draft",
-      "text": "Усиливает аудио, отправляемое в Home Assistant для транскрипции.\n\nВ этих панелях нет шумоподавления или автоматической регулировки усиления, поэтому панель, слышимая из другой комнаты, может надежно просыпаться, но плохо распознавать речь: детектор слова пробуждения адаптируется к тихому сигналу сам, а распознавание речи — нет.\n\n**Увеличьте это значение**, если команды пропускаются или распознаются неверно, хотя слово пробуждения работает. Детектор слова пробуждения намеренно использует неусиленный сигнал."
+      "text": "Усиливает аудио, отправляемое в Home Assistant для транскрипции.\n\nВ этих панелях нет шумоподавления или автоматической регулировки усиления, поэтому панель, слышимая из другой комнаты, может надёжно просыпаться, но плохо распознавать речь: детектор кодового слова адаптируется к тихому сигналу сам, а распознавание речи — нет.\n\n**Увеличьте это значение**, если команды пропускаются или распознаются неверно, хотя кодовое слово работает. Детектор кодового слова намеренно использует неусиленный сигнал."
     },
     "settings.voice_mic_gain_db.label": {
       "sourceHash": "a7a629b565b5b9af548257a8fc82ad7df360f3d32c88e48f12f4cadd365a34c8",
@@ -11546,32 +11546,32 @@
     "settings.voice_pipelines.help": {
       "sourceHash": "048f133bd09da047dfdb6c25f49155b2caf589396677d147ed64e8d45cf132e0",
       "state": "machine-draft",
-      "text": "Какой пайплайн Home Assistant Assist использует каждое слово пробуждения. Слово пробуждения, оставленное на предпочтительном пайплайне, следует за тем, который предпочитает Home Assistant."
+      "text": "Какой пайплайн Home Assistant Assist использует каждое кодовое слово. Кодовое слово, оставленное на предпочтительном пайплайне, следует за тем, который предпочитает Home Assistant."
     },
     "settings.voice_pipelines.label": {
       "sourceHash": "16cc76ac6c00b2720d0a7d7be3994e8434186889194c88ae411076440e67b41d",
       "state": "machine-draft",
-      "text": "Конвейеры wake word"
+      "text": "Конвейеры кодовых слов"
     },
     "settings.voice_pipelines.summary": {
       "sourceHash": "e37ef99d1d4df2fb268353f7f179ee12d4802df0a4993748331b6d83a91dcde4",
       "state": "machine-draft",
-      "text": "Конвейер Assist для каждого слова активации."
+      "text": "Конвейер Assist для каждого кодового слова."
     },
     "settings.voice_sensitivity.help": {
       "sourceHash": "af00b05309556a3c5631dfe2830065406d0db55c255a8fd1819e6657623235c9",
       "state": "machine-draft",
-      "text": "Порог детектора слова пробуждения, применяемый как смещение к пороговому значению модели.\n\n- **Низкая** требует более четкого совпадения: меньше ложных срабатываний, выше риск пропустить тихий или дальний вызов.\n- **Нормальная** не применяет смещение.\n- **Высокая** срабатывает легче: быстрее пробуждение, больше ложных срабатываний."
+      "text": "Порог детектора кодового слова, применяемый как смещение к пороговому значению модели.\n\n- **Низкая** требует более чёткого совпадения: меньше ложных срабатываний, выше риск пропустить тихий или дальний вызов.\n- **Нормальная** не применяет смещение.\n- **Высокая** срабатывает легче: быстрее пробуждение, больше ложных срабатываний."
     },
     "settings.voice_sensitivity.label": {
       "sourceHash": "5df43abc6ac192d8e244aa63b84795d5fff6bce32f84f7014212a9719cf654c8",
       "state": "machine-draft",
-      "text": "Чувствительность wake word"
+      "text": "Чувствительность кодового слова"
     },
     "settings.voice_sensitivity.summary": {
       "sourceHash": "0fa08145c04a8e1391ac642c5536fa2f26f69556c521db192e7f9d7fafe11538",
       "state": "machine-draft",
-      "text": "Насколько легко срабатывает слово активации."
+      "text": "Насколько легко срабатывает кодовое слово."
     },
     "settings.voice_stop_word.label": {
       "sourceHash": "bb8f307d8c38b68b8aa9279862f49272db3c3033bab7a5ab9aa8ce310c8dffcd",
@@ -11586,17 +11586,17 @@
     "settings.voice_wake_words.help": {
       "sourceHash": "37cd4d65e9c9c982c2c938663ae0863a2a8545f81d0b5165e73d5ad0f56cfbc2",
       "state": "machine-draft",
-      "text": "Слова активации: встроенные Okay Nabu, Hey Jarvis, Hey Mycroft, Alexa и импортированные ниже."
+      "text": "Кодовые слова для распознавания: встроенные Okay Nabu, Hey Jarvis, Hey Mycroft, Alexa и импортированные ниже."
     },
     "settings.voice_wake_words.label": {
       "sourceHash": "f5f0563199a5b4036385d27a248bbd762d55e3ce50e2ece6c2f15d903d1f9b31",
       "state": "machine-draft",
-      "text": "Слова пробуждения"
+      "text": "Кодовые слова"
     },
     "settings.voice_wake_words.summary": {
       "sourceHash": "d1d5a37611625d7925ca3e794540612919d66f7a7e37a748fa1f6c235a8e75ff",
       "state": "machine-draft",
-      "text": "Слова для пробуждения."
+      "text": "Кодовые слова для распознавания."
     },
     "settings.volume.help": {
       "sourceHash": "b3940799e32ad4927181340553f34418c4093c7aeea2bf1c6d21e8c401c3f657",
@@ -11746,7 +11746,7 @@
     "setup.dashboard.group.ha": {
       "sourceHash": "3fc2a7583aa9e04b174dc19dc792089a3bd00e4e1d1081077f2a2904f566462b",
       "state": "machine-draft",
-      "text": "Панели Home Assistant"
+      "text": "Дашборды Home Assistant"
     },
     "setup.dashboard.group.user": {
       "sourceHash": "1eae7261ac3538d5d912509465916c3a33d7fad19970a0ce27d53c37ba115203",
@@ -11761,7 +11761,7 @@
     "setup.dashboard.no_default": {
       "sourceHash": "d491bed061c60e1745eb3212c40ff7fd554851354c2d8b4d9c8a31b873f65ec8",
       "state": "machine-draft",
-      "text": "Для этой учётной записи не задана панель по умолчанию — выберите панель, которую должен отображать этот экран."
+      "text": "Для этой учётной записи не задан дашборд по умолчанию — выберите дашборд, который должен отображаться на панели."
     },
     "setup.dashboard.none_accessible.explanation": {
       "sourceHash": "c7f65239bab0c1cc6264841d55afb782b46cab2887d5091dbc9fcb36d772bdde",
@@ -11776,7 +11776,7 @@
     "setup.dashboard.option.choose": {
       "sourceHash": "f5b194568dd03790bb8a8b1afdb5d170330c3ebb00148c0250743823a61541c5",
       "state": "machine-draft",
-      "text": "Выберите панель…"
+      "text": "Выберите дашборд…"
     },
     "setup.dashboard.option.custom": {
       "sourceHash": "354213584eda4f955950c5954d8ffd233f23e57b87147153f0c369d21d2390f4",
@@ -11821,7 +11821,7 @@
     "setup.dashboard.path.label": {
       "sourceHash": "08e0f39c31b74ee65647b268f819ae96f3669dc62daa2345760e91b396585937",
       "state": "machine-draft",
-      "text": "Путь к панели"
+      "text": "Путь к дашборду"
     },
     "setup.dashboard.path.unknown": {
       "sourceHash": "e371a4824fa6f48df44ac47f2b2a6d4b9f7e16cffb36ccb5fe803d6dfe1dd816",
@@ -11836,7 +11836,7 @@
     "setup.dashboard.title": {
       "sourceHash": "e61e0db34b747d76f4783c4d930491c7e1ebd6939cd24e3d08a209f1db596996",
       "state": "machine-draft",
-      "text": "Выберите панель Home Assistant для этого экрана"
+      "text": "Выберите дашборд Home Assistant для этой панели"
     },
     "setup.discovery.found": {
       "sourceHash": "1bd3ae94a54c3e9446bb243cd96b0f3e7858f8eac7a9b3900fd7314c90d0627c",
@@ -11936,7 +11936,7 @@
     "setup.filter.action.enable": {
       "sourceHash": "971afbafc8f8aa4d42da3bd871a938fb56376601e0685d462133c1abbd925608",
       "state": "machine-draft",
-      "text": "Включить фильтрацию и загрузить панель"
+      "text": "Включить фильтрацию и загрузить дашборд"
     },
     "setup.filter.action.enabling": {
       "sourceHash": "812de48bdc29e7d077d3a4ae9ff11c6990d765db65345ffca18ee4de98f03cd9",
@@ -12336,7 +12336,7 @@
     "setup.renderer.failure.explanation": {
       "sourceHash": "89457edb6167b9b02c6b64d12b9b1816eb9f7fec76ba11facc009ebd59d1d9fa",
       "state": "machine-draft",
-      "text": "Выберите встроенный рендерер Panel Assistant (или другое приложение) в карточке «Панель управления» в настройках, затем вернитесь сюда."
+      "text": "Выберите встроенный рендерер Panel Assistant (или другое приложение) в карточке «Дашборд» в настройках, затем вернитесь сюда."
     },
     "setup.renderer.failure.package_missing": {
       "sourceHash": "70b629f6057b064596a9a4cb7b121cbb963a31ce656d180885977d33164934a1",
@@ -12401,7 +12401,7 @@
     "setup.sign_in.lead": {
       "sourceHash": "088032bf3fc995e05ac29732a9b253cb50aa22702caa3b62d039b28e3d9bdda4",
       "state": "machine-draft",
-      "text": "Встроенной панели требуется разрешение на чтение Home Assistant."
+      "text": "Встроенному дашборду требуется разрешение на чтение Home Assistant."
     },
     "setup.sign_in.panel.explanation": {
       "sourceHash": "054bf5b81047b2c639b8ef4dacb8c87dca5d459fbdfc40335b90887774e243f8",
@@ -12446,7 +12446,7 @@
     "setup.webview.found": {
       "sourceHash": "94f19a9509ec35ea05bdd385b4659b229ef687b0b6d5d64beb724232c01f4400",
       "state": "machine-draft",
-      "text": "Движок браузера панели (Android System WebView) содержит Chromium {found}. Для текущей панели Home Assistant требуется Chromium {needed} или новее."
+      "text": "Движок браузера панели (Android System WebView) содержит Chromium {found}. Для текущего дашборда Home Assistant требуется Chromium {needed} или новее."
     },
     "setup.webview.play": {
       "sourceHash": "1ee78fca20a49f0b9757b8d2b68b22a61696137734987c922834e800836ee73c",
@@ -12611,7 +12611,7 @@
     "shell.pickles.back": {
       "sourceHash": "97ba1d394fab183d035d1f789a8fac45d0aa61b00fb378dbe152b014df418639",
       "state": "machine-draft",
-      "text": "Вернуться на панель"
+      "text": "Вернуться к дашборду"
     },
     "shell.pickles.load_failed": {
       "sourceHash": "89b097d0088555fbeee364930307b1a04b0f3a373d6f5e21fa4bdfa65a9b47e0",
