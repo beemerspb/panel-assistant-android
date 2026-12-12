@@ -1,5 +1,5 @@
 name: tmp alert dump
-on: workflow_dispatch
+on: pull_request
 permissions:
   security-events: read
 jobs:
