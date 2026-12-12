@@ -11,7 +11,7 @@ import { chromium, webkit } from 'playwright-core';
 const root = join(process.cwd(), '..', '..', 'app', 'src', 'main', 'assets');
 const css = readFileSync(join(root, 'info.css'), 'utf8');
 const catalogue = (locale) => JSON.parse(readFileSync(join(root, 'i18n', `${locale}.json`), 'utf8')).strings;
-const LOCALES = ['en', 'es', 'nl', 'uk'];
+const LOCALES = ['en', 'es', 'nl', 'ru'];
 
 function row(t, { label, pkg, tags, recommended = false, tamed = false, disabled = false }) {
   const pills = (recommended && !tamed ? [`<span class="pill">${t('install.tame.badge.recommended')}</span>`] : [])

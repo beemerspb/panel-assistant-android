@@ -111,7 +111,7 @@ browserTest('Configure enum labels fit a 1361px viewport at large text in every 
   const browser = await chromium.launch({ executablePath: chrome, headless: true });
   t.after(async () => browser.close());
 
-  for (const locale of ['de', 'es', 'fr', 'it', 'zh-Hans', 'nl', 'pl', 'uk', 'cs', 'pt-BR']) {
+  for (const locale of ['de', 'es', 'fr', 'it', 'zh-Hans', 'nl', 'pl', 'ru', 'cs', 'pt-BR']) {
     const target = JSON.parse(await readFile(new URL(`../../app/src/main/assets/i18n/${locale}.json`, import.meta.url), 'utf8')).strings;
     const translations = Object.fromEntries(Object.entries(target)
       .filter(([key]) => key.startsWith('configure.enum.')).map(([key, record]) => [key, record.text]));

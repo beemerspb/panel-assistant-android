@@ -171,7 +171,7 @@ browserTest('Version picker retains installed release fallback with a formatted 
 });
 
 browserTest('Version picker uses every shipped locale for all unavailable reasons', async (t) => {
-  for (const locale of ['de', 'es', 'fr', 'it', 'nl', 'pl', 'uk', 'cs', 'pt-BR', 'zh-Hans']) {
+  for (const locale of ['de', 'es', 'fr', 'it', 'nl', 'pl', 'ru', 'cs', 'pt-BR', 'zh-Hans']) {
     const projection = await realCatalogueProjection(locale, ['install.']);
     const { page } = await rig(t, {
       projection,
@@ -481,7 +481,7 @@ for (const engine of ['Chromium', 'WebKit']) for (const [endpoint, fields] of [
   ['/api/v1/tame', { pkg: 'io.example.vendor', action: 'tame' }],
 ]) {
   browserTest(`Protected forms ${endpoint} localize failures and preserve approval guidance in ${engine}`, async (t) => {
-    for (const locale of ['de', 'es', 'fr', 'it', 'nl', 'pl', 'uk', 'cs', 'pt-BR', 'zh-Hans']) {
+    for (const locale of ['de', 'es', 'fr', 'it', 'nl', 'pl', 'ru', 'cs', 'pt-BR', 'zh-Hans']) {
       await t.test(locale, async (t) => {
         const projection = await realCatalogueProjection(locale, ['install.']);
         const { page } = await rig(t, {
