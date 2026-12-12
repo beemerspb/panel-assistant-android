@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "locale": "en",
-  "sourceRevision": "2e806335f2623ca954827fcec67450ec9f30b39c",
+  "sourceRevision": "bba0d6e99a66e6a9af2446757e2273880cda34f2",
   "strings": {
     "api.action.send": {
       "text": "Send {method}",
